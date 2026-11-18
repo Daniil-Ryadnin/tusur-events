@@ -4,7 +4,7 @@
   --blue: #3c388d;
   --blue-dark: #2d2a70;
   --blue-soft: #efeef8;
-  --accent: #9fc53a;
+  --accent: #3c388d;
   --text: #0a0a0b;
   --muted: #595e61;
   --line: #e6e5f0;
@@ -270,25 +270,28 @@ h2 { font-weight: 600; }
 
 .date { border-color: #dcdbe8; border-radius: 16px; }
 .date:hover { border-color: var(--blue); }
-.date.has::after { background: var(--accent); width: 6px; height: 6px; }
+.date.has::after { background: var(--blue); width: 6px; height: 6px; }
+.date.active::after { background: #fff; }
 
 .card { border: 0; border-radius: 20px; box-shadow: 0 4px 24px rgba(60, 56, 141, .09); }
-.card:hover { box-shadow: 0 12px 36px rgba(60, 56, 141, .16); }
+.card { box-shadow: 0 2px 14px rgba(60, 56, 141, .08); }
+.card:hover { transform: none; box-shadow: 0 6px 24px rgba(60, 56, 141, .14); }
 .card__body { padding: 18px 22px 22px; }
 .card__date { color: var(--muted); font-size: 14px; }
 .card__title { font-size: 19px; font-weight: 600; }
 .card__title:hover { color: var(--blue); }
 .card__desc { color: var(--muted); font-size: 14px; }
-.chip { color: var(--blue); font-size: 12px; font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: #fff; font-size: 12px; font-weight: 700; }
+.chip .dot { margin: 0; width: 8px; height: 8px; border-radius: 50%; }
 
 /* Обложка: цвет направления, затемнение к углу, диагональная штриховка и знак «ТУСУР» */
-.cover { background-image: linear-gradient(135deg, rgba(255, 255, 255, .08) 0%, rgba(0, 0, 0, .28) 100%); }
-.cover::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .07) 0 2px, transparent 2px 22px); }
-.cover::after { content: "ТУСУР"; position: absolute; right: 16px; top: 14px; font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: rgba(255, 255, 255, .85); }
-.cover__title { position: relative; font-weight: 600; }
+.cover__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cover::after { content: "ТУСУР"; position: absolute; right: 16px; top: 14px; font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: rgba(255, 255, 255, .9); }
+.cover .chip { z-index: 1; }
+.cover__title { position: relative; font-weight: 600; text-shadow: 0 2px 18px rgba(0, 0, 0, .18); max-width: 82%; }
 .cover__title--long { font-size: clamp(22px, 2.4vw, 38px); }
 .row .cover::after { display: none; }
+.cover { background: var(--blue); }
 
 .side { border: 0; border-radius: 20px; box-shadow: 0 4px 24px rgba(60, 56, 141, .1); }
 .side dt { font-weight: 600; }
@@ -301,7 +304,7 @@ h2 { font-weight: 600; }
 
 .program h2 { color: var(--blue); }
 .timeline { border-left-color: #cfcde6; }
-.timeline li::before { background: var(--blue); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent); }
+.timeline li::before { background: var(--blue); box-shadow: 0 0 0 3px #fff; }
 .timeline li.break::before { background: #c9c9d2; box-shadow: 0 0 0 3px #fff; }
 .timeline time { color: var(--blue); }
 
@@ -315,6 +318,15 @@ th { background: var(--bg-soft); }
 .footer { background: #26245c; border-top: 0; color: rgba(255, 255, 255, .72); margin-top: 20px; }
 .footer .container { padding-top: 6px; padding-bottom: 6px; }
 
+/* Название на обложке — слева внизу */
+.cover { place-items: end start; text-align: left; padding: 56px 28px 52px; }
+.cover__title { font-size: clamp(26px, 2.9vw, 46px); max-width: 80%; letter-spacing: -.5px; }
+.cover__title--long { font-size: clamp(20px, 1.9vw, 30px); line-height: 1.15; }
+.event .cover { padding: 64px 40px 64px; }
+.event .cover__title { font-size: clamp(30px, 3.6vw, 58px); }
+.event .cover__title--long { font-size: clamp(24px, 2.6vw, 40px); }
+.row .cover { padding: 8px 10px 14px; place-items: end start; }
+.row .cover__title { font-size: 14px; max-width: 100%; }
 /* ---------- Адаптив ---------- */
 @media (max-width: 1100px) {
   .container { padding: 0 32px; }

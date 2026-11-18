@@ -26,6 +26,7 @@
       <div class="toolbar">
         <div class="toolbar__search"><input id="search" type="search" placeholder="Поиск мероприятий"></div>
         <div id="cats" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        <button class="btn btn--ghost btn--sm hidden" id="resetTop">✕ Сбросить фильтры</button>
       </div>
 
       <div class="grid" id="grid"></div>
@@ -80,8 +81,22 @@
       if (state.cat) list = list.filter(e => e.category === state.cat);
       if (state.date && state.tab === 'upcoming') list = list.filter(e => e.date <= state.date && (e.endDate || e.date) >= state.date);
       if (q) list = list.filter(e => (e.title + ' ' + e.short + ' ' + e.place).toLowerCase().includes(q));
-      $('#grid').innerHTML = list.length ? list.map(cardHtml).join('') :
-        `<div class="empty" style="grid-column:1/-1"><b>Мероприятий не найдено</b>${state.date ? 'На выбранную дату ничего не запланировано — выберите другой день.' : 'Попробуйте изменить фильтры.'}</div>`;
+      const filtered = !!(state.date || state.cat || q);
+      $('#resetTop').classList.toggle('hidden', !filtered);
+      $('#grid').innerHTML = list.length ? list.map(cardHtml).join('') : filtered
+        ? `<div class="empty" style="grid-column:1/-1"><b>Нет событий по выбранным фильтрам</b>
+             Измените дату, направление или поисковый запрос.
+             <div style="margin-top:16px"><button class="btn btn--primary" data-reset>Сбросить фильтры</button></div></div>`
+        : `<div class="empty" style="grid-column:1/-1"><b>${state.tab === 'archive' ? 'В архиве пока пусто' : 'Предстоящих мероприятий пока нет'}</b>Загляните позже.</div>`;
+      const rb = $('[data-reset]'); if (rb) rb.onclick = resetFilters;
+    }
+
+    function resetFilters() {
+      state.date = null; state.cat = null; state.q = '';
+      $('#search').value = '';
+      const url = new URL(location.href); url.searchParams.delete('cat'); history.replaceState(null, '', url);
+      $$('.nav a').forEach(a => a.classList.remove('active'));
+      render();
     }
 
     function render() { renderDates(); renderCats(); renderGrid(); }
@@ -92,6 +107,7 @@
       render();
     });
     $('#search').oninput = e => { state.q = e.target.value; renderGrid(); };
+    $('#resetTop').onclick = resetFilters;
     render();
   </script>
 </body>

@@ -154,13 +154,22 @@ const Auth = {
 };
 
 /* ---------- Отрисовка общих элементов ---------- */
+/* ---------- Обложка ----------
+   Если у мероприятия есть фотография (поле image), показывается она.
+   Иначе — единый шаблон в цветах ТУСУР: фиолетовый градиент и кольца. */
+const COVER_SVG = `<svg class="cover__art" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="tusurCover" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2d2a70"/><stop offset="1" stop-color="#5652bd"/></linearGradient></defs>
+  <rect width="800" height="400" fill="url(#tusurCover)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="2">${[80, 140, 200, 260, 320, 380, 440].map(r => `<circle cx="760" cy="40" r="${r}"/>`).join('')}</g>
+</svg>`;
+
 function coverHtml(ev, withChip = true) {
   const cat = CATEGORIES[ev.category] || CATEGORIES.vuz;
-  const bg = ev.image ? `<img src="${esc(ev.image)}" alt="">` : '';
-  return `<div class="cover" style="background:${cat.color}">
-    ${bg}
-    ${withChip ? `<span class="chip">${esc(cat.name)}</span>` : ''}
-    ${ev.image ? '' : `<div class="cover__title ${(ev.cover || ev.title).length > 12 ? 'cover__title--long' : ''}">${esc(ev.cover || ev.title)}</div>`}
+  const text = ev.cover || ev.title;
+  return `<div class="cover">
+    ${ev.image ? `<img src="${esc(ev.image)}" alt="">` : COVER_SVG}
+    ${withChip ? `<span class="chip" style="color:${cat.color}"><span class="dot" style="background:${cat.color}"></span>${esc(cat.name)}</span>` : ''}
+    ${ev.image ? '' : `<div class="cover__title ${text.length > 12 ? 'cover__title--long' : ''}">${esc(text)}</div>`}
   </div>`;
 }
 
