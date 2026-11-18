@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Панель администратора — Единый портал мероприятий ТУСУР</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,6 +17,7 @@
     </div>
   </main>
 
+  <script src="js/data.js"></script>
   <script src="js/app.js"></script>
   <script>
     const user = Auth.current();
@@ -70,7 +71,7 @@
         (!q || e.title.toLowerCase().includes(q)) && (!filter.cat || e.category === filter.cat) &&
         (!filter.status || (filter.status === 'past' ? isPast(e) : e.status === filter.status)));
       $('#evRows').innerHTML = list.map(e => `<tr>
-        <td style="white-space:nowrap">${fmtShort(e.date)}<div class="muted" style="font-size:12px">${esc(e.start)}–${esc(e.end)}</div></td>
+        <td style="white-space:nowrap">${fmtShort(e.date)}<div class="muted" style="font-size:12px">${e.start ? esc(e.start) + (e.end ? '–' + esc(e.end) : '') : ''}</div></td>
         <td class="td-title"><a class="link" href="event.html?id=${encodeURIComponent(e.id)}">${esc(e.title)}</a></td>
         <td style="white-space:nowrap"><span class="dot" style="background:${CATEGORIES[e.category].color}"></span>${CATEGORIES[e.category].name}</td>
         <td>${isPast(e) ? '<span class="tag tag--off">Завершено</span>' : e.status === 'published' ? '<span class="tag tag--ok">Опубликовано</span>' : '<span class="tag tag--warn">Черновик</span>'}</td>
@@ -120,13 +121,17 @@
           <div class="field"><label>Направление *</label><select name="category">${Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}" ${ev.category === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select></div>
           <div class="field"><label>Текст на обложке</label><input name="cover" value="${esc(ev.cover)}" placeholder="Например: Наука: Математика"><small>Если пусто — используется название</small></div>
           <div class="field"><label>Дата начала *</label><input name="date" type="date" value="${esc(ev.date)}" required></div>
-          <div class="field"><label>Время начала *</label><input name="start" type="time" value="${esc(ev.start)}" required></div>
+          <div class="field"><label>Время начала</label><input name="start" type="time" value="${esc(ev.start)}"></div>
           <div class="field"><label>Дата завершения</label><input name="endDate" type="date" value="${esc(ev.endDate && ev.endDate !== ev.date ? ev.endDate : '')}"><small>Для однодневного мероприятия оставьте пустым</small></div>
-          <div class="field"><label>Время завершения *</label><input name="end" type="time" value="${esc(ev.end)}" required></div>
+          <div class="field"><label>Время завершения</label><input name="end" type="time" value="${esc(ev.end)}"></div>
           <div class="field full"><label>Место проведения *</label><input name="place" value="${esc(ev.place)}" required placeholder="ТУСУР, ул. Вершинина, 74 (Корпус ФВС), ауд. 101"></div>
           <div class="field full"><label>Ссылка на Яндекс Форму регистрации</label>
             <input name="formUrl" type="url" value="${esc(ev.formUrl)}" placeholder="https://forms.yandex.ru/u/…/">
             <small>Кнопка «Зарегистрироваться» ведёт на эту форму. Портал добавляет к ссылке параметры <code>event_id</code> и <code>event_title</code> — создайте в форме скрытые вопросы с такими идентификаторами, чтобы видеть, с какого мероприятия пришла заявка.</small></div>
+          <div class="field full"><label>Подпись вместо дат</label><input name="dateText" value="${esc(ev.dateText || '')}" placeholder="Например: Приём заявок до 23 октября 2026"><small>Заполняйте, только если точная дата не объявлена</small></div>
+          <div class="field full"><label>Как записаться (если не через форму)</label><input name="regNote" value="${esc(ev.regNote || '')}" placeholder="Например: запись через ответственных по дисциплинам"></div>
+          <div class="field full"><label>Страница мероприятия у организатора (URL)</label><input name="source" type="url" value="${esc(ev.source || '')}"></div>
+          <div class="field full"><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input name="regClosed" type="checkbox" style="width:auto" ${ev.regClosed ? 'checked' : ''}>Приём заявок завершён</label></div>
           <div class="field full"><label>Изображение обложки (URL)</label><input name="image" type="url" value="${esc(ev.image || '')}" placeholder="Необязательно: иначе цветная обложка направления"></div>
           <div class="field full"><label>Краткое описание (для карточки) *</label><input name="short" value="${esc(ev.short)}" maxlength="160" required></div>
           <div class="field full"><label>Полное описание</label><textarea name="description">${esc(ev.description)}</textarea><small>Каждый абзац — с новой строки</small></div>
@@ -159,6 +164,7 @@
           title: d.title.trim(), cover: d.cover.trim(), category: d.category, date: d.date, start: d.start,
           endDate: d.endDate || d.date, end: d.end, place: d.place.trim(), short: d.short.trim(),
           description: d.description.trim(), program: rows, formUrl: d.formUrl.trim(), image: d.image.trim(), status: d.status,
+          dateText: d.dateText.trim(), regNote: d.regNote.trim(), source: d.source.trim(), regClosed: !!d.regClosed,
         };
         Store.upsertEvent(ev);
         toast(existing ? 'Изменения сохранены' : 'Мероприятие создано');

@@ -1,31 +1,33 @@
 /* Единый портал мероприятий ТУСУР — общие стили */
 :root {
-  --blue: #2563eb;
-  --blue-dark: #1d4ed8;
-  --blue-soft: #eff4ff;
-  --text: #111827;
-  --muted: #6b7280;
-  --line: #e5e7eb;
+  /* Фирменные цвета ТУСУР (как на it-hub.tusur.ru) */
+  --blue: #3c388d;
+  --blue-dark: #2d2a70;
+  --blue-soft: #efeef8;
+  --accent: #9fc53a;
+  --text: #0a0a0b;
+  --muted: #595e61;
+  --line: #e6e5f0;
   --bg: #ffffff;
-  --bg-soft: #f8fafc;
-  --red: #dc2626;
-  --green: #16a34a;
-  --radius: 14px;
-  --shadow: 0 1px 3px rgba(16, 24, 40, .06), 0 1px 2px rgba(16, 24, 40, .04);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, .12);
+  --bg-soft: #f6f6fa;
+  --red: #d63b2f;
+  --green: #4d8a12;
+  --radius: 20px;
+  --shadow: 0 4px 24px rgba(60, 56, 141, .09);
+  --shadow-lg: 0 12px 36px rgba(60, 56, 141, .16);
 
-  --cat-vuz: #4f46e5;
-  --cat-sport: #ea580c;
-  --cat-fac: #059669;
-  --cat-art: #db2777;
-  --cat-science: #0284c7;
-  --cat-youth: #7c3aed;
+  --cat-vuz: #3c388d;
+  --cat-sport: #e0572c;
+  --cat-fac: #1f8a70;
+  --cat-art: #c2347a;
+  --cat-science: #2463a6;
+  --cat-youth: #6e9b1f;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Onest", Arial, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
   font-size: 15px;
@@ -233,6 +235,86 @@ td .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: now
 .footer { border-top: 1px solid var(--line); padding: 28px 0; color: var(--muted); font-size: 13px; }
 .footer .container { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
+/* ---------- Стилистика ТУСУР (по сайту ИТ-Хаба it-hub.tusur.ru) ----------
+   Фирменный фиолетовый, зелёный акцент, шрифт Onest, кнопки-«таблетки», мягкие тени. */
+body { font-family: "Onest", Arial, sans-serif; font-size: 16px; }
+h1, h2, h3, .card__title, .logo__mark { letter-spacing: -.3px; }
+h1 { font-size: 36px; font-weight: 600; }
+h2 { font-weight: 600; }
+
+.header { border-bottom-color: transparent; box-shadow: 0 2px 16px rgba(60, 56, 141, .06); }
+.logo__mark { color: var(--blue); font-weight: 700; letter-spacing: 1px; }
+.logo__text { color: var(--muted); border-left-color: #c9c8de; }
+.nav { gap: 22px; }
+.nav a { font-weight: 500; color: var(--text); border-bottom-width: 3px; }
+.nav a:hover, .nav a.active { color: var(--blue); border-bottom-color: var(--accent); }
+.user__btn--login { background: var(--blue); border-color: var(--blue); color: #fff; padding: 9px 22px; font-weight: 500; font-size: 17px; }
+.user__btn--login:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+.role-badge { background: #eef5dc; color: #4d6b0e; }
+
+.crumbs b { color: var(--blue); font-weight: 400; }
+.crumbs a:hover { color: var(--blue); }
+
+.btn { border-radius: 40px; font-weight: 500; padding: 11px 22px; }
+.btn--sm { border-radius: 40px; padding: 7px 14px; }
+.btn--ghost:hover { border-color: var(--blue); color: var(--blue); background: #fff; }
+
+.tabs { border-bottom-color: transparent; }
+.tabs button, .tabs a { font-weight: 600; color: #a3a6b4; border-bottom-width: 3px; }
+.tabs .active { color: var(--text); border-bottom-color: var(--accent); }
+
+.pill { border-color: #dcdbe8; }
+.pill:hover { border-color: var(--blue); }
+.pill.active { background: var(--blue); border-color: var(--blue); }
+.toolbar__search input { border-color: #dcdbe8; }
+
+.date { border-color: #dcdbe8; border-radius: 16px; }
+.date:hover { border-color: var(--blue); }
+.date.has::after { background: var(--accent); width: 6px; height: 6px; }
+
+.card { border: 0; border-radius: 20px; box-shadow: 0 4px 24px rgba(60, 56, 141, .09); }
+.card:hover { box-shadow: 0 12px 36px rgba(60, 56, 141, .16); }
+.card__body { padding: 18px 22px 22px; }
+.card__date { color: var(--muted); font-size: 14px; }
+.card__title { font-size: 19px; font-weight: 600; }
+.card__title:hover { color: var(--blue); }
+.card__desc { color: var(--muted); font-size: 14px; }
+.chip { color: var(--blue); font-size: 12px; font-weight: 600; }
+
+/* Обложка: цвет направления, затемнение к углу, диагональная штриховка и знак «ТУСУР» */
+.cover { background-image: linear-gradient(135deg, rgba(255, 255, 255, .08) 0%, rgba(0, 0, 0, .28) 100%); }
+.cover::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .07) 0 2px, transparent 2px 22px); }
+.cover::after { content: "ТУСУР"; position: absolute; right: 16px; top: 14px; font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: rgba(255, 255, 255, .85); }
+.cover__title { position: relative; font-weight: 600; }
+.cover__title--long { font-size: clamp(22px, 2.4vw, 38px); }
+.row .cover::after { display: none; }
+
+.side { border: 0; border-radius: 20px; box-shadow: 0 4px 24px rgba(60, 56, 141, .1); }
+.side dt { font-weight: 600; }
+.side__hint { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-soft); color: var(--text); font-size: 13px; }
+.side__source { display: block; margin-top: 12px; color: var(--blue); font-size: 13px; text-align: center; }
+.side__source:hover { text-decoration: underline; }
+.event .cover { border-radius: 20px; }
+.event__text ul { margin: 4px 0 10px; padding-left: 20px; }
+.event__text li { margin-bottom: 4px; }
+
+.program h2 { color: var(--blue); }
+.timeline { border-left-color: #cfcde6; }
+.timeline li::before { background: var(--blue); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent); }
+.timeline li.break::before { background: #c9c9d2; box-shadow: 0 0 0 3px #fff; }
+.timeline time { color: var(--blue); }
+
+.sidenav, .panel, .stat, .row { border-color: #e6e5f0; border-radius: 20px; }
+.sidenav button { border-radius: 40px; }
+.sidenav button.active { background: var(--blue-soft); color: var(--blue); }
+.stat b { color: var(--blue); }
+th { background: var(--bg-soft); }
+.modal__box { border-radius: 20px; }
+
+.footer { background: #26245c; border-top: 0; color: rgba(255, 255, 255, .72); margin-top: 20px; }
+.footer .container { padding-top: 6px; padding-bottom: 6px; }
+
 /* ---------- Адаптив ---------- */
 @media (max-width: 1100px) {
   .container { padding: 0 32px; }
@@ -267,4 +349,8 @@ td .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: now
   .row { grid-template-columns: 1fr; }
   .row__actions { justify-content: flex-start; }
   .stats { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 680px) {
+  .user__btn--login { padding: 8px 16px; font-size: 15px; }
+  h1 { font-size: 28px; }
 }

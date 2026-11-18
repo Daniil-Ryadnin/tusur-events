@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Мероприятие — Единый портал мероприятий ТУСУР</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,6 +13,7 @@
     <div class="container" id="root"></div>
   </main>
 
+  <script src="js/data.js"></script>
   <script src="js/app.js"></script>
   <script>
     const id = new URLSearchParams(location.search).get('id');
@@ -21,17 +22,22 @@
       const reg = user && Store.regs(user.email)[ev.id];
       let button;
       if (isPast(ev)) button = '<button class="btn btn--primary btn--block" disabled>Мероприятие завершено</button>';
+      else if (ev.regClosed) button = '<button class="btn btn--primary btn--block" disabled>Приём заявок завершён</button>';
+      else if (!ev.formUrl && ev.regNote) button = '';
       else if (!ev.formUrl) button = '<button class="btn btn--primary btn--block" disabled>Регистрация скоро откроется</button>';
       else button = `<button class="btn btn--primary btn--block" id="regBtn">${reg ? 'Открыть форму регистрации ещё раз' : 'Зарегистрироваться'}</button>`;
 
       return `<aside class="side">
         <dl>
-          <dt>Начало:</dt><dd>${fmtLong(ev.date)} | ${esc(ev.start)}</dd>
-          <dt>Завершение:</dt><dd>${fmtLong(ev.endDate || ev.date)} | ${esc(ev.end)}</dd>
+          ${ev.dateText ? `<dt>Когда:</dt><dd>${esc(ev.dateText)}</dd>` : `
+          <dt>Начало:</dt><dd>${fmtLong(ev.date)}${ev.start ? ' | ' + esc(ev.start) : ''}</dd>
+          ${isMultiDay(ev) || ev.end ? `<dt>Завершение:</dt><dd>${fmtLong(ev.endDate || ev.date)}${ev.end ? ' | ' + esc(ev.end) : ''}</dd>` : ''}`}
           <dt>Место проведения:</dt><dd>${esc(ev.place)}</dd>
         </dl>
         ${button}
-        ${!isPast(ev) && ev.formUrl ? '<div class="side__note">Регистрация проходит в Яндекс Формах — откроется в новой вкладке</div>' : ''}
+        ${!isPast(ev) && !ev.regClosed && ev.formUrl ? `<div class="side__note">Регистрация проходит ${formPlace(ev)} — откроется в новой вкладке</div>` : ''}
+        ${!isPast(ev) && ev.regNote ? `<div class="side__hint">${esc(ev.regNote)}</div>` : ''}
+        ${ev.source ? `<a class="side__source" href="${esc(ev.source)}" target="_blank" rel="noopener">Страница мероприятия у организатора ↗</a>` : ''}
         ${reg ? `<div class="side__status">✓ Мероприятие добавлено в «Мои мероприятия».<br>
             Не забудьте отправить заполненную форму.
             <div style="margin-top:6px"><a class="link" href="#" id="unreg">Убрать из моих мероприятий</a></div></div>` : ''}
@@ -59,10 +65,11 @@
       document.title = `${ev.title} — Единый портал мероприятий ТУСУР`;
       const paragraphs = ev.description.split('\n').filter(Boolean).map(p => {
         const m = p.match(/^(Описание:)(.*)$/);
+        if (p.startsWith('• ')) return `<li>${esc(p.slice(2))}</li>`;
         return m ? `<p><b>${m[1]}</b>${esc(m[2])}</p>` : `<p>${esc(p)}</p>`;
-      }).join('');
+      }).join('').replace(/(<li>.*?<\/li>)+/g, list => `<ul>${list}</ul>`);  // строки «• …» — маркированный список
       const program = (ev.program || []).length ? `<section class="program"><h2>Программа</h2><ul class="timeline">
-          ${ev.program.map(p => `<li class="${p.isBreak ? 'break' : ''}"><time>${esc(p.from)} - ${esc(p.to)}</time>
+          ${ev.program.map(p => `<li class="${p.isBreak ? 'break' : ''}"><time>${esc(p.from)}${p.to && p.to !== p.from ? ' – ' + esc(p.to) : ''}</time>
             <b>${esc(p.title)}</b>${p.note ? `<span>${esc(p.note)}</span>` : ''}</li>`).join('')}
         </ul></section>` : '';
 
@@ -74,7 +81,7 @@
           <div>
             ${coverHtml(ev)}
             <div class="event__sub">${esc(ev.title)}</div>
-            <div class="event__date">${fmtLong(ev.date)}${ev.endDate && ev.endDate !== ev.date ? ' – ' + fmtLong(ev.endDate) : ''}</div>
+            <div class="event__date">${esc(rangeText(ev))}</div>
             <div class="event__text">${paragraphs}</div>
             ${program}
           </div>
@@ -96,9 +103,9 @@
 
     // Файл .ics для добавления мероприятия в календарь
     function downloadIcs(ev) {
-      const dt = (d, t) => d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+      const dt = (d, t) => t ? ':' + d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00' : ';VALUE=DATE:' + d.replace(/-/g, '');
       const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TUSUR//Events//RU', 'BEGIN:VEVENT',
-        `UID:${ev.id}@events.tusur.ru`, `DTSTART:${dt(ev.date, ev.start)}`, `DTEND:${dt(ev.endDate || ev.date, ev.end)}`,
+        `UID:${ev.id}@events.tusur.ru`, 'DTSTART' + dt(ev.date, ev.start), 'DTEND' + dt(ev.end ? ev.endDate || ev.date : iso(addDays(parseIso(ev.endDate || ev.date), 1)), ev.end),
         `SUMMARY:${ev.title}`, `LOCATION:${ev.place}`, `DESCRIPTION:${ev.short}`, `URL:${location.href}`,
         'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
       const a = document.createElement('a');

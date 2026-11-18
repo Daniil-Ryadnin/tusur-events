@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Личный кабинет — Единый портал мероприятий ТУСУР</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,6 +17,7 @@
     </div>
   </main>
 
+  <script src="js/data.js"></script>
   <script src="js/app.js"></script>
   <script>
     const user = Auth.current();
@@ -27,7 +28,7 @@
         <a href="event.html?id=${encodeURIComponent(ev.id)}">${coverHtml(ev, false)}</a>
         <div>
           <h4><a href="event.html?id=${encodeURIComponent(ev.id)}">${esc(ev.title)}</a></h4>
-          <p>${fmtLong(ev.date)}, ${esc(ev.start)}–${esc(ev.end)} · ${esc(ev.place)}</p>
+          <p>${esc(rangeText(ev))} · ${esc(ev.place)}</p>
           <p style="margin-top:6px"><span class="dot" style="background:${CATEGORIES[ev.category].color}"></span>${CATEGORIES[ev.category].name}</p>
         </div>
         <div class="row__actions">${extra}</div>

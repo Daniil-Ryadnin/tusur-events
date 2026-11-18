@@ -17,7 +17,7 @@ const MONTHS_GEN = ['января', 'февраля', 'марта', 'апрел�
 const WEEKDAYS = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
 
 const KEYS = { events: 'tep_events', users: 'tep_users', session: 'tep_session', regs: 'tep_regs', favs: 'tep_favs' };
-const DATA_VERSION = '1';
+const DATA_VERSION = '2';
 
 /* ---------- Утилиты ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -37,6 +37,15 @@ function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); retu
 function fmtShort(s) { const d = parseIso(s); return d.toLocaleDateString('ru-RU'); }
 function fmtLong(s) { const d = parseIso(s); return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`; }
 function isPast(ev) { return parseIso(ev.endDate || ev.date) < today(); }
+function isMultiDay(ev) { return ev.endDate && ev.endDate !== ev.date; }
+// Подпись дат для карточки: «20.11.2026», «12.11.2026 – 15.11.2026» или текст, если дата не объявлена
+function cardDate(ev) { return ev.dateText || fmtShort(ev.date) + (isMultiDay(ev) ? ' – ' + fmtShort(ev.endDate) : ''); }
+// Подпись для списков: «20 ноября 2026, 11:45–15:30»
+function rangeText(ev) {
+  if (ev.dateText) return ev.dateText;
+  const time = ev.start ? `, ${ev.start}${ev.end ? '–' + ev.end : ''}` : '';
+  return isMultiDay(ev) ? `${fmtLong(ev.date)} – ${fmtLong(ev.endDate)}` : fmtLong(ev.date) + time;
+}
 function initials(name) {
   const parts = String(name || '').trim().split(/\s+/);
   // «Иванов Иван Олегович» → «И.О.» (как в макете: инициалы имени и отчества)
@@ -52,107 +61,8 @@ function write(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* хранилище недоступно */ }
 }
 
-/* ---------- Демо-данные ---------- */
-function seedEvents() {
-  const t = today();
-  const d = n => iso(addDays(t, n));
-  const FORM = 'https://forms.yandex.ru/u/000000000000000000000000/';
-  return [
-    {
-      id: 'test-1', title: 'Мероприятие ТЕСТ 1', cover: 'ТЕСТ 1', category: 'vuz',
-      date: d(0), start: '10:00', endDate: d(0), end: '12:00',
-      place: 'ТУСУР, пр. Ленина, 40 (Главный корпус), ауд. 129',
-      short: 'Описание тестового мероприятия по направлению ВУЗ.',
-      description: 'Тестовое мероприятие для проверки работы афиши.\nЗдесь размещается подробное описание события.',
-      program: [], formUrl: FORM, status: 'published', clicks: 14,
-    },
-    {
-      id: 'test-2', title: 'Мероприятие ТЕСТ 2', cover: 'ТЕСТ 2', category: 'sport',
-      date: d(1), start: '15:00', endDate: d(1), end: '18:00',
-      place: 'Спорткомплекс ТУСУР, ул. Вершинина, 74',
-      short: 'Описание тестового спортивного события университета.',
-      description: 'Спортивное событие университета. Приглашаются команды всех факультетов.',
-      program: [], formUrl: FORM, status: 'published', clicks: 32,
-    },
-    {
-      id: 'test-3', title: 'Мероприятие ТЕСТ 3', cover: 'ТЕСТ 3', category: 'science',
-      date: d(2), start: '11:00', endDate: d(2), end: '17:00',
-      place: 'ТУСУР, ул. Вершинина, 47 (ФЭТ), ауд. 302',
-      short: 'Описание тестовой научной конференции студентов.',
-      description: 'Научная конференция студентов и аспирантов.',
-      program: [], formUrl: FORM, status: 'published', clicks: 9,
-    },
-    {
-      id: 'math-speakers', title: 'Встреча спикеров по математике', cover: 'Наука: Математика', category: 'science',
-      date: d(4), start: '12:00', endDate: d(4), end: '16:00',
-      place: 'ТУСУР, ул. Вершинина, 74 (Корпус ФВС), ауд. 101',
-      short: 'Открытая встреча, посвящённая актуальным проблемам современной и прикладной математики.',
-      description: 'Описание: тестовая страница.\nПриглашаем всех желающих принять участие в открытой встрече, посвящённой актуальным проблемам современной и прикладной математики. В рамках мероприятия выступят ведущие преподаватели и приглашенные эксперты.',
-      program: [
-        { from: '12:00', to: '12:15', title: 'Торжественное открытие', note: 'Приветственное слово организаторов. Аудитория 101.' },
-        { from: '12:15', to: '13:30', title: 'Лекция 1: Современная алгебра и криптография', note: 'Спикер: профессор кафедры математики.' },
-        { from: '13:30', to: '14:00', title: 'Кофе-брейк', note: 'Неформальное общение в холле корпуса ФВС.', isBreak: true },
-        { from: '14:00', to: '15:30', title: 'Лекция 2: Прикладная математика в IT', note: 'Разбор реальных кейсов анализа данных и машинного обучения.' },
-        { from: '15:30', to: '16:00', title: 'Круглый стол и вопросы', note: 'Обсуждение с участниками, закрытие встречи.' },
-      ],
-      formUrl: FORM, status: 'published', clicks: 47,
-    },
-    {
-      id: 'fet-open', title: 'День открытых дверей ФЭТ', cover: 'Открытые двери ФЭТ', category: 'fac',
-      date: d(3), start: '13:00', endDate: d(3), end: '16:00',
-      place: 'ТУСУР, ул. Вершинина, 47, холл 1 этажа',
-      short: 'Знакомство с лабораториями и образовательными программами факультета электронной техники.',
-      description: 'Экскурсии по лабораториям, встречи с преподавателями и студентами факультета.',
-      program: [
-        { from: '13:00', to: '13:30', title: 'Приветствие декана', note: '' },
-        { from: '13:30', to: '15:00', title: 'Экскурсии по лабораториям', note: 'Группы по 15 человек.' },
-        { from: '15:00', to: '16:00', title: 'Ответы на вопросы', note: '' },
-      ],
-      formUrl: FORM, status: 'published', clicks: 21,
-    },
-    {
-      id: 'art-fest', title: 'Фестиваль студенческого творчества «Весна в октябре»', cover: 'Фестиваль творчества', category: 'art',
-      date: d(5), start: '18:00', endDate: d(5), end: '21:00',
-      place: 'Студенческий клуб ТУСУР, ул. Красноармейская, 146',
-      short: 'Вокал, танцы, театральные постановки — выступления творческих коллективов.',
-      description: 'Ежегодный фестиваль, на котором выступают творческие коллективы университета.',
-      program: [], formUrl: FORM, status: 'published', clicks: 63,
-    },
-    {
-      id: 'youth-forum', title: 'Молодёжный форум «Лидеры ТУСУРа»', cover: 'Лидеры ТУСУРа', category: 'youth',
-      date: d(6), start: '10:00', endDate: d(7), end: '17:00',
-      place: 'ТУСУР, пр. Ленина, 40, актовый зал',
-      short: 'Двухдневный форум для активистов студенческих объединений.',
-      description: 'Тренинги, мастер-классы и проектные сессии для лидеров студенческих объединений.',
-      program: [], formUrl: '', status: 'published', clicks: 0,
-    },
-    {
-      id: 'chess', title: 'Турнир по шахматам среди факультетов', cover: 'Шахматный турнир', category: 'sport',
-      date: d(8), start: '14:00', endDate: d(8), end: '19:00',
-      place: 'ТУСУР, ул. Вершинина, 74, ауд. 410',
-      short: 'Командный турнир по быстрым шахматам.',
-      description: 'Команды по 4 человека от каждого факультета.',
-      program: [], formUrl: FORM, status: 'published', clicks: 12,
-    },
-    {
-      id: 'hackathon', title: 'Хакатон TUSUR Code', cover: 'TUSUR Code', category: 'vuz',
-      date: d(10), start: '10:00', endDate: d(11), end: '18:00',
-      place: 'Студенческий бизнес-инкубатор ТУСУР',
-      short: '36 часов командной разработки решений для индустриальных партнёров.',
-      description: 'Командный хакатон с кейсами от партнёров университета.',
-      program: [], formUrl: FORM, status: 'draft', clicks: 0,
-    },
-    {
-      id: 'past-lecture', title: 'Открытая лекция «Радиотехника будущего»', cover: 'Радиотехника будущего', category: 'science',
-      date: d(-6), start: '16:00', endDate: d(-6), end: '17:30',
-      place: 'ТУСУР, пр. Ленина, 40, ауд. 201',
-      short: 'Лекция приглашённого эксперта о трендах радиотехники.',
-      description: 'Запись лекции будет доступна в группе университета.',
-      program: [], formUrl: FORM, status: 'published', clicks: 88,
-    },
-  ];
-}
-
+/* ---------- Демо-данные ----------
+   Список мероприятий (seedEvents) — в js/data.js, подключается перед этим файлом. */
 function seedUsers() {
   return [
     { email: 'student@tusur.ru', password: 'student', name: 'Иванов Иван Олегович', role: 'user', faculty: 'ФСУ', group: '431-1' },
@@ -164,8 +74,8 @@ function ensureData() {
   if (localStorage.getItem('tep_version') !== DATA_VERSION || !read(KEYS.events, null)) {
     write(KEYS.events, seedEvents());
     write(KEYS.users, seedUsers());
-    write(KEYS.regs, { 'student@tusur.ru': { 'test-2': Date.now(), 'past-lecture': Date.now() - 864e6 } });
-    write(KEYS.favs, { 'student@tusur.ru': ['art-fest'] });
+    write(KEYS.regs, { 'student@tusur.ru': { 'radio-fest-2026': Date.now(), 'mission-career': Date.now() - 864e6 } });
+    write(KEYS.favs, { 'student@tusur.ru': ['coffee-with-pro'] });
     try { localStorage.setItem('tep_version', DATA_VERSION); } catch { /* ignore */ }
   }
 }
@@ -260,12 +170,13 @@ function cardHtml(ev) {
   const reg = user && Store.regs(user.email)[ev.id];
   const tags = [];
   if (isPast(ev)) tags.push('<span class="tag tag--off">Завершено</span>');
-  else if (!ev.formUrl) tags.push('<span class="tag tag--warn">Регистрация скоро</span>');
+  else if (ev.regClosed) tags.push('<span class="tag tag--off">Приём заявок завершён</span>');
+  else if (!ev.formUrl && !ev.regNote) tags.push('<span class="tag tag--warn">Регистрация скоро</span>');
   if (reg) tags.push('<span class="tag tag--ok">✓ Вы записаны</span>');
   return `<article class="card">
     <a href="event.html?id=${encodeURIComponent(ev.id)}">${coverHtml(ev)}</a>
     <div class="card__body">
-      <div class="card__date">${fmtShort(ev.date)}${ev.endDate && ev.endDate !== ev.date ? ' – ' + fmtShort(ev.endDate) : ''}</div>
+      <div class="card__date">${esc(cardDate(ev))}</div>
       <a class="card__title" href="event.html?id=${encodeURIComponent(ev.id)}">${esc(ev.title)}</a>
       <div class="card__desc">${esc(ev.short)}</div>
       ${(tags.length || user) ? `<div class="card__foot">${tags.join('')}
@@ -297,7 +208,7 @@ function renderHeader() {
 
   let userBlock;
   if (!u) {
-    userBlock = `<button class="user__btn" id="userBtn"><span class="avatar">${USER_ICON}</span><span class="user__name">Войти</span></button>`;
+    userBlock = '<button class="user__btn user__btn--login" id="userBtn"><span aria-hidden="true">→</span>Войти</button>';
   } else {
     userBlock = `<button class="user__btn" id="userBtn" aria-haspopup="true">
         <span class="avatar">${USER_ICON}</span><span class="user__name">${esc(initials(u.name))}</span><span class="user__chev">▼</span>
@@ -453,11 +364,15 @@ function toast(text) {
 function formLink(ev) {
   try {
     const url = new URL(ev.formUrl);
+    if (!url.hostname.endsWith('forms.yandex.ru')) return ev.formUrl;
     url.searchParams.set('event_id', ev.id);
     url.searchParams.set('event_title', ev.title);
     return url.toString();
   } catch { return ev.formUrl; }
 }
+
+function isYandexForm(ev) { return /(^|\.)forms\.yandex\.ru$/.test((() => { try { return new URL(ev.formUrl).hostname; } catch { return ''; } })()); }
+function formPlace(ev) { return isYandexForm(ev) ? 'в Яндекс Формах' : 'на сайте организатора'; }
 
 function goToForm(ev, user) {
   const list = Store.events();
@@ -471,7 +386,7 @@ function startRegistration(ev, onDone) {
   const user = Auth.current();
   if (user) { goToForm(ev, user); onDone && onDone(); return; }
   modal(`<h3>Регистрация на мероприятие</h3>
-    <p>Запись на «${esc(ev.title)}» проходит в Яндекс Формах — там вы укажете свои данные.</p>
+    <p>Запись на «${esc(ev.title)}» проходит ${formPlace(ev)} — там вы укажете свои данные.</p>
     <p>Если войти на портал, мероприятие появится в вашем личном кабинете в разделе «Мои мероприятия».</p>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="btn btn--primary" data-login>Войти и продолжить</button>
