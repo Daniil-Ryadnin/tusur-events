@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мероприятие — Единый портал мероприятий ТУСУР</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <div class="container" id="root"></div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get('id');
+
+    function sideHtml(ev, user) {
+      const reg = user && Store.regs(user.email)[ev.id];
+      let button;
+      if (isPast(ev)) button = '<button class="btn btn--primary btn--block" disabled>Мероприятие завершено</button>';
+      else if (!ev.formUrl) button = '<button class="btn btn--primary btn--block" disabled>Регистрация скоро откроется</button>';
+      else button = `<button class="btn btn--primary btn--block" id="regBtn">${reg ? 'Открыть форму регистрации ещё раз' : 'Зарегистрироваться'}</button>`;
+
+      return `<aside class="side">
+        <dl>
+          <dt>Начало:</dt><dd>${fmtLong(ev.date)} | ${esc(ev.start)}</dd>
+          <dt>Завершение:</dt><dd>${fmtLong(ev.endDate || ev.date)} | ${esc(ev.end)}</dd>
+          <dt>Место проведения:</dt><dd>${esc(ev.place)}</dd>
+        </dl>
+        ${button}
+        ${!isPast(ev) && ev.formUrl ? '<div class="side__note">Регистрация проходит в Яндекс Формах — откроется в новой вкладке</div>' : ''}
+        ${reg ? `<div class="side__status">✓ Мероприятие добавлено в «Мои мероприятия».<br>
+            Не забудьте отправить заполненную форму.
+            <div style="margin-top:6px"><a class="link" href="#" id="unreg">Убрать из моих мероприятий</a></div></div>` : ''}
+        <div class="side__actions">
+          ${user ? `<button class="btn btn--ghost btn--sm" id="favBtn">${Store.favs(user.email).includes(ev.id) ? '★ В избранном' : '☆ В избранное'}</button>` : ''}
+          <button class="btn btn--ghost btn--sm" id="icsBtn">📅 В календарь</button>
+          <button class="btn btn--ghost btn--sm" id="shareBtn">Поделиться</button>
+        </div>
+        ${user && user.role === 'admin' ? `<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
+            <div class="muted" style="font-size:12px;margin-bottom:8px">Администратор · переходов к форме: <b>${ev.clicks || 0}</b>, в кабинетах: <b>${Store.regCount(ev.id)}</b></div>
+            <a class="btn btn--ghost btn--sm btn--block" href="admin.html#edit=${encodeURIComponent(ev.id)}">✎ Редактировать мероприятие</a>
+          </div>` : ''}
+      </aside>`;
+    }
+
+    function render() {
+      const ev = Store.event(id);
+      const user = Auth.current();
+      const isAdmin = user && user.role === 'admin';
+      if (!ev || (ev.status !== 'published' && !isAdmin)) {
+        $('#root').innerHTML = `<div class="crumbs"><a href="index.html">Главная</a> / <a href="index.html">Мероприятия</a></div>
+          <div class="empty"><b>Мероприятие не найдено</b>Возможно, оно было удалено или ещё не опубликовано. <a class="link" href="index.html">Вернуться к афише</a></div>`;
+        return;
+      }
+      document.title = `${ev.title} — Единый портал мероприятий ТУСУР`;
+      const paragraphs = ev.description.split('\n').filter(Boolean).map(p => {
+        const m = p.match(/^(Описание:)(.*)$/);
+        return m ? `<p><b>${m[1]}</b>${esc(m[2])}</p>` : `<p>${esc(p)}</p>`;
+      }).join('');
+      const program = (ev.program || []).length ? `<section class="program"><h2>Программа</h2><ul class="timeline">
+          ${ev.program.map(p => `<li class="${p.isBreak ? 'break' : ''}"><time>${esc(p.from)} - ${esc(p.to)}</time>
+            <b>${esc(p.title)}</b>${p.note ? `<span>${esc(p.note)}</span>` : ''}</li>`).join('')}
+        </ul></section>` : '';
+
+      $('#root').innerHTML = `
+        <div class="crumbs"><a href="index.html">Главная</a> / <a href="index.html">Мероприятия</a> / <b>${esc(ev.title)}</b></div>
+        ${ev.status !== 'published' ? '<div class="side__status" style="background:#fffbeb;color:#92400e;margin-bottom:16px">Черновик — мероприятие видно только администраторам.</div>' : ''}
+        <h1>${esc(ev.title)}</h1>
+        <div class="event">
+          <div>
+            ${coverHtml(ev)}
+            <div class="event__sub">${esc(ev.title)}</div>
+            <div class="event__date">${fmtLong(ev.date)}${ev.endDate && ev.endDate !== ev.date ? ' – ' + fmtLong(ev.endDate) : ''}</div>
+            <div class="event__text">${paragraphs}</div>
+            ${program}
+          </div>
+          ${sideHtml(ev, user)}
+        </div>`;
+
+      const regBtn = $('#regBtn');
+      if (regBtn) regBtn.onclick = () => startRegistration(ev, () => { render(); toast('Форма регистрации открыта в новой вкладке'); });
+      const unreg = $('#unreg');
+      if (unreg) unreg.onclick = e => { e.preventDefault(); Store.setReg(user.email, ev.id, false); render(); };
+      const favBtn = $('#favBtn');
+      if (favBtn) favBtn.onclick = () => { Store.toggleFav(user.email, ev.id); render(); };
+      $('#icsBtn').onclick = () => downloadIcs(ev);
+      $('#shareBtn').onclick = async () => {
+        try { await navigator.clipboard.writeText(location.href); toast('Ссылка скопирована'); }
+        catch { toast(location.href); }
+      };
+    }
+
+    // Файл .ics для добавления мероприятия в календарь
+    function downloadIcs(ev) {
+      const dt = (d, t) => d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TUSUR//Events//RU', 'BEGIN:VEVENT',
+        `UID:${ev.id}@events.tusur.ru`, `DTSTART:${dt(ev.date, ev.start)}`, `DTEND:${dt(ev.endDate || ev.date, ev.end)}`,
+        `SUMMARY:${ev.title}`, `LOCATION:${ev.place}`, `DESCRIPTION:${ev.short}`, `URL:${location.href}`,
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+      a.download = ev.id + '.ics';
+      a.click();
+    }
+
+    render();
+  </script>
+</body>
+</html>

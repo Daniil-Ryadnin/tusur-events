@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Панель администратора — Единый портал мероприятий ТУСУР</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <div class="container">
+      <div class="crumbs"><a href="index.html">Главная</a> / <b>Панель администратора</b></div>
+      <h1>Панель администратора</h1>
+      <div id="root"></div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script>
+    const user = Auth.current();
+    const filter = { q: '', status: '', cat: '' };
+
+    function route() {
+      const h = location.hash.slice(1);
+      if (h.startsWith('edit=')) return { sec: 'edit', id: decodeURIComponent(h.slice(5)) };
+      return { sec: ['overview', 'events', 'new', 'users', 'data'].includes(h) ? h : 'overview' };
+    }
+
+    /* ---- Обзор ---- */
+    function overviewHtml() {
+      const all = Store.events();
+      const upcoming = all.filter(e => e.status === 'published' && !isPast(e)).sort(byDate);
+      const clicks = all.reduce((s, e) => s + (e.clicks || 0), 0);
+      const noForm = upcoming.filter(e => !e.formUrl);
+      return `<div class="stats">
+          <div class="stat"><span>Всего мероприятий</span><b>${all.length}</b></div>
+          <div class="stat"><span>Предстоящие (опубл.)</span><b>${upcoming.length}</b></div>
+          <div class="stat"><span>Черновики</span><b>${all.filter(e => e.status === 'draft').length}</b></div>
+          <div class="stat"><span>Переходов к Яндекс Формам</span><b>${clicks}</b></div>
+        </div>
+        ${noForm.length ? `<div class="side__status" style="background:#fffbeb;color:#92400e;margin-bottom:20px">
+          ⚠ Без ссылки на Яндекс Форму: ${noForm.map(e => `<a class="link" href="#edit=${encodeURIComponent(e.id)}">${esc(e.title)}</a>`).join(', ')}.
+          Кнопка «Зарегистрироваться» у них неактивна.</div>` : ''}
+        <div class="panel"><div class="panel__head"><h3>Ближайшие мероприятия</h3><a class="btn btn--primary btn--sm" href="#new">+ Создать</a></div>
+          <div class="table-wrap"><table><thead><tr><th>Дата</th><th>Название</th><th>Направление</th><th>Переходы</th><th>В кабинетах</th></tr></thead>
+          <tbody>${upcoming.slice(0, 6).map(e => `<tr><td>${fmtShort(e.date)}</td>
+            <td><a class="link" href="event.html?id=${encodeURIComponent(e.id)}">${esc(e.title)}</a></td>
+            <td><span class="dot" style="background:${CATEGORIES[e.category].color}"></span>${CATEGORIES[e.category].name}</td>
+            <td>${e.clicks || 0}</td><td>${Store.regCount(e.id)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Нет предстоящих мероприятий</td></tr>'}</tbody></table></div></div>`;
+    }
+
+    /* ---- Список мероприятий ---- */
+    function eventsHtml() {
+      return `<div class="panel">
+        <div class="panel__head"><h3>Мероприятия</h3>
+          <input id="fq" placeholder="Поиск" value="${esc(filter.q)}">
+          <select id="fcat"><option value="">Все направления</option>${Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}" ${filter.cat === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
+          <select id="fstatus"><option value="">Все статусы</option><option value="published" ${filter.status === 'published' ? 'selected' : ''}>Опубликовано</option>
+            <option value="draft" ${filter.status === 'draft' ? 'selected' : ''}>Черновик</option><option value="past" ${filter.status === 'past' ? 'selected' : ''}>Завершённые</option></select>
+          <a class="btn btn--primary btn--sm" href="#new">+ Создать</a>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Дата</th><th>Название</th><th>Направление</th><th>Статус</th><th>Форма</th><th>Переходы</th><th></th></tr></thead>
+        <tbody id="evRows"></tbody></table></div></div>`;
+    }
+    function eventRows() {
+      const q = filter.q.toLowerCase();
+      const list = Store.events().sort(byDate).reverse().filter(e =>
+        (!q || e.title.toLowerCase().includes(q)) && (!filter.cat || e.category === filter.cat) &&
+        (!filter.status || (filter.status === 'past' ? isPast(e) : e.status === filter.status)));
+      $('#evRows').innerHTML = list.map(e => `<tr>
+        <td style="white-space:nowrap">${fmtShort(e.date)}<div class="muted" style="font-size:12px">${esc(e.start)}–${esc(e.end)}</div></td>
+        <td class="td-title"><a class="link" href="event.html?id=${encodeURIComponent(e.id)}">${esc(e.title)}</a></td>
+        <td style="white-space:nowrap"><span class="dot" style="background:${CATEGORIES[e.category].color}"></span>${CATEGORIES[e.category].name}</td>
+        <td>${isPast(e) ? '<span class="tag tag--off">Завершено</span>' : e.status === 'published' ? '<span class="tag tag--ok">Опубликовано</span>' : '<span class="tag tag--warn">Черновик</span>'}</td>
+        <td style="white-space:nowrap">${e.formUrl ? `<a class="link" href="${esc(e.formUrl)}" target="_blank" rel="noopener">Открыть ↗</a>` : '<span class="muted">нет</span>'}</td>
+        <td>${e.clicks || 0}</td>
+        <td><div class="actions">
+          <a class="btn btn--ghost btn--sm" href="#edit=${encodeURIComponent(e.id)}">Изменить</a>
+          <button class="btn btn--ghost btn--sm" data-toggle="${esc(e.id)}">${e.status === 'published' ? 'Скрыть' : 'Опубл.'}</button>
+          <button class="btn btn--ghost btn--sm" data-copy="${esc(e.id)}" title="Создать копию">⧉</button>
+          <button class="btn btn--danger btn--sm" data-del="${esc(e.id)}" title="Удалить">✕</button>
+        </div></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Ничего не найдено</td></tr>';
+
+      $$('[data-toggle]').forEach(b => b.onclick = () => {
+        const ev = Store.event(b.dataset.toggle);
+        ev.status = ev.status === 'published' ? 'draft' : 'published';
+        Store.upsertEvent(ev); eventRows(); toast(ev.status === 'published' ? 'Опубликовано' : 'Скрыто из афиши');
+      });
+      $$('[data-copy]').forEach(b => b.onclick = () => {
+        const ev = { ...Store.event(b.dataset.copy), id: uid(), title: Store.event(b.dataset.copy).title + ' (копия)', status: 'draft', clicks: 0 };
+        Store.upsertEvent(ev); location.hash = 'edit=' + ev.id;
+      });
+      $$('[data-del]').forEach(b => b.onclick = async () => {
+        const ev = Store.event(b.dataset.del);
+        if (!await confirmDialog(`Удалить мероприятие «${ev.title}»? Действие нельзя отменить.`, 'Удалить')) return;
+        Store.deleteEvent(ev.id); eventRows(); toast('Мероприятие удалено');
+      });
+    }
+
+    /* ---- Форма создания / редактирования ---- */
+    function progRow(p = {}) {
+      return `<div class="prog-row">
+        <input data-p="from" type="time" value="${esc(p.from || '')}" aria-label="Начало" style="display:inline-block">
+        <input data-p="title" value="${esc(p.title || '')}" placeholder="Название пункта">
+        <input data-p="note" value="${esc(p.note || '')}" placeholder="Комментарий (спикер, аудитория…)">
+        <label><input data-p="isBreak" type="checkbox" ${p.isBreak ? 'checked' : ''} style="width:auto">перерыв</label>
+        <button type="button" class="btn btn--danger btn--sm" data-rm>✕</button>
+        <input data-p="to" type="hidden" value="${esc(p.to || '')}">
+      </div>`;
+    }
+    function formHtml(ev) {
+      const isNew = !ev;
+      ev = ev || { id: '', title: '', cover: '', category: 'vuz', date: iso(addDays(today(), 7)), start: '12:00', endDate: '', end: '14:00', place: '', short: '', description: '', program: [], formUrl: '', status: 'draft', image: '' };
+      return `<div class="panel"><div class="panel__head"><h3>${isNew ? 'Новое мероприятие' : 'Редактирование'}</h3>
+          ${isNew ? '' : `<a class="link" href="event.html?id=${encodeURIComponent(ev.id)}" target="_blank">Открыть страницу ↗</a>`}</div>
+        <form class="form" id="evForm">
+          <div class="field full"><label>Название *</label><input name="title" value="${esc(ev.title)}" required></div>
+          <div class="field"><label>Направление *</label><select name="category">${Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}" ${ev.category === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select></div>
+          <div class="field"><label>Текст на обложке</label><input name="cover" value="${esc(ev.cover)}" placeholder="Например: Наука: Математика"><small>Если пусто — используется название</small></div>
+          <div class="field"><label>Дата начала *</label><input name="date" type="date" value="${esc(ev.date)}" required></div>
+          <div class="field"><label>Время начала *</label><input name="start" type="time" value="${esc(ev.start)}" required></div>
+          <div class="field"><label>Дата завершения</label><input name="endDate" type="date" value="${esc(ev.endDate && ev.endDate !== ev.date ? ev.endDate : '')}"><small>Для однодневного мероприятия оставьте пустым</small></div>
+          <div class="field"><label>Время завершения *</label><input name="end" type="time" value="${esc(ev.end)}" required></div>
+          <div class="field full"><label>Место проведения *</label><input name="place" value="${esc(ev.place)}" required placeholder="ТУСУР, ул. Вершинина, 74 (Корпус ФВС), ауд. 101"></div>
+          <div class="field full"><label>Ссылка на Яндекс Форму регистрации</label>
+            <input name="formUrl" type="url" value="${esc(ev.formUrl)}" placeholder="https://forms.yandex.ru/u/…/">
+            <small>Кнопка «Зарегистрироваться» ведёт на эту форму. Портал добавляет к ссылке параметры <code>event_id</code> и <code>event_title</code> — создайте в форме скрытые вопросы с такими идентификаторами, чтобы видеть, с какого мероприятия пришла заявка.</small></div>
+          <div class="field full"><label>Изображение обложки (URL)</label><input name="image" type="url" value="${esc(ev.image || '')}" placeholder="Необязательно: иначе цветная обложка направления"></div>
+          <div class="field full"><label>Краткое описание (для карточки) *</label><input name="short" value="${esc(ev.short)}" maxlength="160" required></div>
+          <div class="field full"><label>Полное описание</label><textarea name="description">${esc(ev.description)}</textarea><small>Каждый абзац — с новой строки</small></div>
+          <div class="field full"><label>Программа</label><div id="prog">${(ev.program || []).map(progRow).join('')}</div>
+            <button type="button" class="btn btn--ghost btn--sm" id="addProg">+ Пункт программы</button>
+            <small>Время окончания пункта подставляется автоматически по началу следующего, для последнего — время завершения мероприятия</small></div>
+          <div class="field"><label>Статус</label><select name="status">
+            <option value="draft" ${ev.status === 'draft' ? 'selected' : ''}>Черновик (не виден в афише)</option>
+            <option value="published" ${ev.status === 'published' ? 'selected' : ''}>Опубликовано</option></select></div>
+          <div class="form__foot">
+            <a class="btn btn--ghost" href="#events">Отмена</a>
+            <button class="btn btn--primary">${isNew ? 'Создать мероприятие' : 'Сохранить изменения'}</button>
+          </div>
+        </form></div>`;
+    }
+    function mountForm(existing) {
+      const form = $('#evForm');
+      const bindRm = () => $$('[data-rm]').forEach(b => b.onclick = () => b.closest('.prog-row').remove());
+      bindRm();
+      $('#addProg').onclick = () => { $('#prog').insertAdjacentHTML('beforeend', progRow()); bindRm(); };
+      form.onsubmit = e => {
+        e.preventDefault();
+        const d = Object.fromEntries(new FormData(form));
+        if (d.endDate && d.endDate < d.date) return toast('Дата завершения раньше даты начала');
+        const rows = $$('.prog-row').map(r => Object.fromEntries($$('[data-p]', r).map(i => [i.dataset.p, i.type === 'checkbox' ? i.checked : i.value.trim()])))
+          .filter(p => p.title).sort((a, b) => a.from.localeCompare(b.from));
+        rows.forEach((p, i) => { p.to = rows[i + 1] ? rows[i + 1].from : d.end; if (!p.isBreak) delete p.isBreak; });
+        const ev = {
+          ...(existing || { id: uid(), clicks: 0 }),
+          title: d.title.trim(), cover: d.cover.trim(), category: d.category, date: d.date, start: d.start,
+          endDate: d.endDate || d.date, end: d.end, place: d.place.trim(), short: d.short.trim(),
+          description: d.description.trim(), program: rows, formUrl: d.formUrl.trim(), image: d.image.trim(), status: d.status,
+        };
+        Store.upsertEvent(ev);
+        toast(existing ? 'Изменения сохранены' : 'Мероприятие создано');
+        location.hash = 'events';
+      };
+    }
+
+    /* ---- Пользователи ---- */
+    function usersHtml() {
+      const users = Store.users();
+      return `<div class="panel"><div class="panel__head"><h3>Пользователи <span class="count">${users.length}</span></h3></div>
+        <div class="table-wrap"><table><thead><tr><th>ФИО</th><th>E-mail</th><th>Факультет / группа</th><th>Мероприятий</th><th>Роль</th></tr></thead>
+        <tbody>${users.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc([u.faculty, u.group].filter(Boolean).join(', ') || '—')}</td>
+          <td>${Object.keys(Store.regs(u.email)).length}</td>
+          <td><select data-role="${esc(u.email)}" ${u.email === user.email ? 'disabled title="Нельзя изменить собственную роль"' : ''}>
+            <option value="user" ${u.role === 'user' ? 'selected' : ''}>Участник</option>
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Администратор</option></select></td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    /* ---- Данные ---- */
+    function dataHtml() {
+      return `<div class="panel"><div class="panel__head"><h3>Данные портала</h3></div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:18px">
+          <div><b>Экспорт мероприятий</b><p class="muted" style="margin:4px 0 10px">Выгрузка афиши в JSON (для резервной копии или переноса на сервер).</p>
+            <button class="btn btn--ghost" id="exportBtn">Скачать events.json</button>
+            <button class="btn btn--ghost" id="csvBtn">Отчёт по переходам (CSV)</button></div>
+          <div><b>Импорт мероприятий</b><p class="muted" style="margin:4px 0 10px">Загрузка ранее выгруженного JSON заменит текущий список.</p>
+            <input type="file" id="importFile" accept="application/json"></div>
+          <div><b>Сброс демо-данных</b><p class="muted" style="margin:4px 0 10px">Вернуть исходные мероприятия и учётные записи.</p>
+            <button class="btn btn--danger" id="resetBtn">Сбросить</button></div>
+        </div></div>`;
+    }
+    function download(name, text, type) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name; a.click();
+    }
+
+    const SECTIONS = [['overview', 'Обзор'], ['events', 'Мероприятия'], ['new', '+ Создать мероприятие'], ['users', 'Пользователи'], ['data', 'Данные']];
+
+    function render() {
+      if (!user || user.role !== 'admin') {
+        $('#root').innerHTML = `<div class="empty"><b>Доступ только для администраторов</b>
+          ${user ? 'У вашей учётной записи нет прав администратора.' : 'Войдите под учётной записью администратора.'}
+          <div style="margin-top:16px">${user ? '<a class="btn btn--ghost" href="index.html">К афише</a>' : '<button class="btn btn--primary" id="loginBtn">Войти</button>'}</div></div>`;
+        const lb = $('#loginBtn'); if (lb) lb.onclick = () => openLogin();
+        return;
+      }
+      const r = route();
+      const existing = r.sec === 'edit' ? Store.event(r.id) : null;
+      let content;
+      if (r.sec === 'overview') content = overviewHtml();
+      else if (r.sec === 'events') content = eventsHtml();
+      else if (r.sec === 'new') content = formHtml(null);
+      else if (r.sec === 'edit') content = existing ? formHtml(existing) : '<div class="empty"><b>Мероприятие не найдено</b></div>';
+      else if (r.sec === 'users') content = usersHtml();
+      else content = dataHtml();
+
+      $('#root').innerHTML = `<div class="layout">
+        <nav class="sidenav">
+          <div class="sidenav__user"><span class="avatar">${esc(initials(user.name))}</span><div><b>${esc(user.name)}</b><small>Администратор</small></div></div>
+          ${SECTIONS.map(([k, t]) => `<button class="${k === r.sec || (r.sec === 'edit' && k === 'events') ? 'active' : ''}" data-sec="${k}">${t}</button>`).join('')}
+        </nav>
+        <section>${content}</section></div>`;
+      $$('[data-sec]').forEach(b => b.onclick = () => { location.hash = b.dataset.sec; });
+
+      if (r.sec === 'events') {
+        eventRows();
+        $('#fq').oninput = e => { filter.q = e.target.value; eventRows(); };
+        $('#fcat').onchange = e => { filter.cat = e.target.value; eventRows(); };
+        $('#fstatus').onchange = e => { filter.status = e.target.value; eventRows(); };
+      }
+      if ((r.sec === 'new') || (r.sec === 'edit' && existing)) mountForm(existing);
+      if (r.sec === 'users') $$('[data-role]').forEach(s => s.onchange = () => {
+        const users = Store.users();
+        users.find(u => u.email === s.dataset.role).role = s.value;
+        Store.saveUsers(users); toast('Роль изменена');
+      });
+      if (r.sec === 'data') {
+        $('#exportBtn').onclick = () => download('events.json', JSON.stringify(Store.events(), null, 2), 'application/json');
+        $('#csvBtn').onclick = () => {
+          const rows = [['Дата', 'Название', 'Направление', 'Статус', 'Переходов к форме', 'В личных кабинетах']]
+            .concat(Store.events().sort(byDate).map(e => [fmtShort(e.date), e.title, CATEGORIES[e.category].name, e.status, e.clicks || 0, Store.regCount(e.id)]));
+          download('report.csv', '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n'), 'text/csv');
+        };
+        $('#importFile').onchange = async e => {
+          try {
+            const list = JSON.parse(await e.target.files[0].text());
+            if (!Array.isArray(list)) throw new Error();
+            Store.saveEvents(list); toast(`Импортировано мероприятий: ${list.length}`);
+          } catch { toast('Не удалось прочитать файл'); }
+        };
+        $('#resetBtn').onclick = async () => {
+          if (!await confirmDialog('Сбросить все данные портала к демонстрационным?', 'Сбросить')) return;
+          resetData(); location.reload();
+        };
+      }
+      window.scrollTo(0, 0);
+    }
+
+    window.addEventListener('hashchange', render);
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Личный кабинет — Единый портал мероприятий ТУСУР</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <div class="container">
+      <div class="crumbs"><a href="index.html">Главная</a> / <b>Личный кабинет</b></div>
+      <h1>Личный кабинет</h1>
+      <div id="root"></div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script>
+    const user = Auth.current();
+    let section = (location.hash.slice(1) || 'regs');
+
+    function rowHtml(ev, extra) {
+      return `<div class="row">
+        <a href="event.html?id=${encodeURIComponent(ev.id)}">${coverHtml(ev, false)}</a>
+        <div>
+          <h4><a href="event.html?id=${encodeURIComponent(ev.id)}">${esc(ev.title)}</a></h4>
+          <p>${fmtLong(ev.date)}, ${esc(ev.start)}–${esc(ev.end)} · ${esc(ev.place)}</p>
+          <p style="margin-top:6px"><span class="dot" style="background:${CATEGORIES[ev.category].color}"></span>${CATEGORIES[ev.category].name}</p>
+        </div>
+        <div class="row__actions">${extra}</div>
+      </div>`;
+    }
+
+    function regsHtml() {
+      const regs = Store.regs(user.email);
+      const list = Object.keys(regs).map(id => Store.event(id)).filter(Boolean).sort(byDate);
+      const upcoming = list.filter(e => !isPast(e)), past = list.filter(isPast).reverse();
+      const block = (title, items, isPastBlock) => `<h2 style="font-size:20px;margin-top:8px">${title} <span class="count">${items.length}</span></h2>
+        <div class="list" style="margin-bottom:28px">${items.length ? items.map(ev => rowHtml(ev, isPastBlock
+          ? '<span class="tag tag--off">Завершено</span>'
+          : `<span class="tag tag--ok">Переход к форме ${new Date(regs[ev.id]).toLocaleDateString('ru-RU')}</span>
+             ${ev.formUrl ? `<button class="btn btn--ghost btn--sm" data-form="${esc(ev.id)}">Форма ↗</button>` : ''}
+             <button class="btn btn--danger btn--sm" data-unreg="${esc(ev.id)}">Убрать</button>`)).join('')
+          : `<div class="empty">${isPastBlock ? 'Здесь появятся прошедшие мероприятия.' : 'Вы пока никуда не записались. <a class="link" href="index.html">Перейти к афише</a>'}</div>`}</div>`;
+      return `<p class="muted" style="margin-top:0">Мероприятие попадает сюда, когда вы нажимаете «Зарегистрироваться» и переходите к Яндекс Форме.
+        Подтверждение участия приходит от организаторов после отправки формы.</p>
+        ${block('Предстоящие', upcoming, false)}${block('Прошедшие', past, true)}`;
+    }
+
+    function favsHtml() {
+      const list = Store.favs(user.email).map(id => Store.event(id)).filter(e => e && e.status === 'published').sort(byDate);
+      return list.length ? `<div class="grid">${list.map(cardHtml).join('')}</div>`
+        : '<div class="empty"><b>В избранном пусто</b>Нажмите ★ на карточке мероприятия, чтобы сохранить его.</div>';
+    }
+
+    function profileHtml() {
+      return `<div class="panel"><div class="panel__head"><h3>Профиль</h3><span class="tag">${ROLES[user.role]}</span></div>
+        <form class="form" id="profileForm">
+          <div class="field full"><label>ФИО</label><input name="name" value="${esc(user.name)}" required></div>
+          <div class="field"><label>E-mail</label><input value="${esc(user.email)}" disabled><small>E-mail используется для входа и не меняется</small></div>
+          <div class="field"><label>Факультет / подразделение</label><input name="faculty" value="${esc(user.faculty)}"></div>
+          <div class="field"><label>Группа</label><input name="group" value="${esc(user.group)}"></div>
+          <div class="field"><label>Новый пароль</label><input name="password" type="password" minlength="4" placeholder="Оставьте пустым, чтобы не менять" autocomplete="new-password"></div>
+          <div class="form__foot"><button class="btn btn--primary">Сохранить</button></div>
+        </form></div>`;
+    }
+
+    const SECTIONS = {
+      regs:    { title: 'Мои мероприятия', html: regsHtml, count: () => Object.keys(Store.regs(user.email)).length },
+      favs:    { title: 'Избранное', html: favsHtml, count: () => Store.favs(user.email).length },
+      profile: { title: 'Профиль', html: profileHtml },
+    };
+
+    function render() {
+      if (!user) {
+        $('#root').innerHTML = `<div class="empty"><b>Войдите, чтобы открыть личный кабинет</b>
+          В кабинете хранятся ваши мероприятия и избранное.<div style="margin-top:16px;display:flex;gap:10px;justify-content:center">
+          <button class="btn btn--primary" id="loginBtn">Войти</button><button class="btn btn--ghost" id="signupBtn">Создать аккаунт</button></div></div>`;
+        $('#loginBtn').onclick = () => openLogin();
+        $('#signupBtn').onclick = () => openSignup();
+        return;
+      }
+      if (!SECTIONS[section]) section = 'regs';
+      $('#root').innerHTML = `<div class="layout">
+        <nav class="sidenav">
+          <div class="sidenav__user"><span class="avatar">${esc(initials(user.name))}</span>
+            <div><b>${esc(user.name)}</b><small>${esc([user.faculty, user.group].filter(Boolean).join(', ') || user.email)}</small></div></div>
+          ${Object.entries(SECTIONS).map(([k, s]) => `<button class="${k === section ? 'active' : ''}" data-sec="${k}">${s.title}
+            ${s.count ? `<span class="count">${s.count()}</span>` : ''}</button>`).join('')}
+          ${user.role === 'admin' ? '<button onclick="location.href=\'admin.html\'">Панель администратора →</button>' : ''}
+        </nav>
+        <section><h2>${SECTIONS[section].title}</h2>${SECTIONS[section].html()}</section>
+      </div>`;
+
+      $$('[data-sec]').forEach(b => b.onclick = () => { section = b.dataset.sec; history.replaceState(null, '', '#' + section); render(); });
+      $$('[data-unreg]').forEach(b => b.onclick = async () => {
+        if (!await confirmDialog('Убрать мероприятие из списка? Если вы уже отправили Яндекс Форму, сообщите организаторам об отмене участия.', 'Убрать')) return;
+        Store.setReg(user.email, b.dataset.unreg, false); render();
+      });
+      $$('[data-form]').forEach(b => b.onclick = () => window.open(formLink(Store.event(b.dataset.form)), '_blank', 'noopener'));
+      const pf = $('#profileForm');
+      if (pf) pf.onsubmit = e => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(pf));
+        const users = Store.users();
+        const u = users.find(x => x.email === user.email);
+        u.name = data.name.trim(); u.faculty = data.faculty; u.group = data.group;
+        if (data.password) u.password = data.password;
+        Store.saveUsers(users);
+        toast('Профиль сохранён');
+        setTimeout(() => location.reload(), 600);
+      };
+      $$('.fav').forEach(b => b.addEventListener('click', () => setTimeout(render, 0)));
+    }
+
+    window.addEventListener('hashchange', () => { section = location.hash.slice(1) || 'regs'; render(); });
+    render();
+  </script>
+</body>
+</html>

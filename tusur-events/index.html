@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мероприятия — Единый портал мероприятий ТУСУР</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <div class="container">
+      <div class="crumbs"><a href="index.html">Главная</a> / <b>Мероприятия</b><span id="crumbCat"></span></div>
+      <h1 id="pageTitle">Наши мероприятия</h1>
+
+      <div class="tabs">
+        <button class="active" data-tab="upcoming">Афиша</button>
+        <button data-tab="archive">Архив</button>
+      </div>
+
+      <div class="dates" id="dates"></div>
+
+      <div class="toolbar">
+        <div class="toolbar__search"><input id="search" type="search" placeholder="Поиск мероприятий"></div>
+        <div id="cats" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      </div>
+
+      <div class="grid" id="grid"></div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const state = { tab: 'upcoming', date: null, cat: params.get('cat'), q: '' };
+    const DAYS = 14;
+
+    function renderDates() {
+      const box = $('#dates');
+      if (state.tab === 'archive') { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      const evDates = new Set();
+      Store.published().filter(e => !state.cat || e.category === state.cat).forEach(e => {
+        // многодневные мероприятия отмечаются на каждом дне
+        for (let d = parseIso(e.date); d <= parseIso(e.endDate || e.date); d = addDays(d, 1)) evDates.add(iso(d));
+      });
+      let html = `<button class="date date--all ${state.date ? '' : 'active'}" data-date=""><b>Все</b><span>даты</span></button>`;
+      for (let i = 0; i < DAYS; i++) {
+        const d = addDays(today(), i), key = iso(d), wd = d.getDay();
+        html += `<button class="date ${wd === 0 || wd === 6 ? 'weekend' : ''} ${evDates.has(key) ? 'has' : ''} ${state.date === key ? 'active' : ''}"
+          data-date="${key}" title="${fmtLong(key)}"><b>${d.getDate()}</b><span>${WEEKDAYS[wd]}</span></button>`;
+      }
+      box.innerHTML = html;
+      $$('[data-date]', box).forEach(b => b.onclick = () => { state.date = b.dataset.date || null; render(); });
+    }
+
+    function renderCats() {
+      $('#cats').innerHTML = `<button class="pill ${state.cat ? '' : 'active'}" data-cat="">Все направления</button>` +
+        Object.entries(CATEGORIES).map(([k, c]) =>
+          `<button class="pill ${state.cat === k ? 'active' : ''}" data-cat="${k}"><span class="dot" style="background:${c.color};margin:0"></span>${c.name}</button>`).join('');
+      $$('[data-cat]', $('#cats')).forEach(b => b.onclick = () => {
+        state.cat = b.dataset.cat || null;
+        const url = new URL(location.href);
+        state.cat ? url.searchParams.set('cat', state.cat) : url.searchParams.delete('cat');
+        history.replaceState(null, '', url);
+        $$('.nav a').forEach(a => a.classList.toggle('active', a.href.endsWith('cat=' + state.cat)));
+        render();
+      });
+      $('#crumbCat').innerHTML = state.cat ? ` / <b>${CATEGORIES[state.cat].name}</b>` : '';
+    }
+
+    function renderGrid() {
+      const q = state.q.trim().toLowerCase();
+      let list = Store.published().filter(e => state.tab === 'archive' ? isPast(e) : !isPast(e));
+      if (state.tab === 'archive') list.reverse();
+      if (state.cat) list = list.filter(e => e.category === state.cat);
+      if (state.date && state.tab === 'upcoming') list = list.filter(e => e.date <= state.date && (e.endDate || e.date) >= state.date);
+      if (q) list = list.filter(e => (e.title + ' ' + e.short + ' ' + e.place).toLowerCase().includes(q));
+      $('#grid').innerHTML = list.length ? list.map(cardHtml).join('') :
+        `<div class="empty" style="grid-column:1/-1"><b>Мероприятий не найдено</b>${state.date ? 'На выбранную дату ничего не запланировано — выберите другой день.' : 'Попробуйте изменить фильтры.'}</div>`;
+    }
+
+    function render() { renderDates(); renderCats(); renderGrid(); }
+
+    $$('.tabs button').forEach(b => b.onclick = () => {
+      state.tab = b.dataset.tab;
+      $$('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+      render();
+    });
+    $('#search').oninput = e => { state.q = e.target.value; renderGrid(); };
+    render();
+  </script>
+</body>
+</html>
