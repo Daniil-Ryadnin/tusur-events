@@ -37,7 +37,8 @@
   <script src="js/app.js"></script>
   <script>
     const params = new URLSearchParams(location.search);
-    const state = { tab: 'upcoming', date: null, cat: params.get('cat'), q: '' };
+    // Неизвестное направление в адресе (например, ?cat=foo) игнорируется
+    const state = { tab: 'upcoming', date: null, cat: CATEGORIES[params.get('cat')] ? params.get('cat') : null, q: '' };
     const DAYS = 14;
 
     function renderDates() {
@@ -81,7 +82,7 @@
       if (state.cat) list = list.filter(e => e.category === state.cat);
       if (state.date && state.tab === 'upcoming') list = list.filter(e => e.date <= state.date && (e.endDate || e.date) >= state.date);
       if (q) list = list.filter(e => (e.title + ' ' + e.short + ' ' + e.place).toLowerCase().includes(q));
-      const filtered = !!(state.date || state.cat || q);
+      const filtered = !!((state.date && state.tab === 'upcoming') || state.cat || q);  // в архиве дата не действует
       $('#resetTop').classList.toggle('hidden', !filtered);
       $('#grid').innerHTML = list.length ? list.map(cardHtml).join('') : filtered
         ? `<div class="empty" style="grid-column:1/-1"><b>Нет событий по выбранным фильтрам</b>

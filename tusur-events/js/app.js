@@ -17,7 +17,7 @@ const MONTHS_GEN = ['января', 'февраля', 'марта', 'апрел�
 const WEEKDAYS = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
 
 const KEYS = { events: 'tep_events', users: 'tep_users', session: 'tep_session', regs: 'tep_regs', favs: 'tep_favs' };
-const DATA_VERSION = '2';
+const DATA_VERSION = '3';
 
 /* ---------- Утилиты ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
