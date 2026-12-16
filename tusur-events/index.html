@@ -59,7 +59,7 @@
     state.month = today();
     const coversDate = (event, date) => event.dates
       ? event.dates.includes(date)
-      : event.date <= date && (event.endDate || event.date) >= date;
+      : !!event.date && event.date <= date && (event.endDate || event.date) >= date;
 
     function renderDates() {
       const box = $('#dates');

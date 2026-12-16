@@ -43,7 +43,7 @@
             <div style="margin-top:6px"><a class="link" href="#" id="unreg">Убрать из моих мероприятий</a></div></div>` : ''}
         <div class="side__actions">
           ${user ? `<button class="btn btn--ghost btn--sm" id="favBtn">${Store.favs(user.email).includes(ev.id) ? '★ В избранном' : '☆ В избранное'}</button>` : ''}
-          ${ev.dates?.length === 0 ? '' : '<button class="btn btn--ghost btn--sm" id="icsBtn">📅 В календарь</button>'}
+          ${!ev.date || ev.dates?.length === 0 ? '' : '<button class="btn btn--ghost btn--sm" id="icsBtn">📅 В календарь</button>'}
           <button class="btn btn--ghost btn--sm" id="shareBtn">Поделиться</button>
         </div>
         ${user && user.role === 'admin' ? `<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">

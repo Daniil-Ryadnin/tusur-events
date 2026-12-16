@@ -120,7 +120,7 @@
           <div class="field full"><label>Название *</label><input name="title" value="${esc(ev.title)}" required></div>
           <div class="field"><label>Направление *</label><select name="category">${Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}" ${ev.category === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select></div>
           <div class="field"><label>Текст на обложке</label><input name="cover" value="${esc(ev.cover)}" placeholder="Например: Наука: Математика"><small>Если пусто — используется название</small></div>
-          <div class="field"><label>Дата начала *</label><input name="date" type="date" value="${esc(ev.date)}" required></div>
+          <div class="field"><label>Дата начала</label><input name="date" type="date" value="${esc(ev.date)}"></div>
           <div class="field"><label>Время начала</label><input name="start" type="time" value="${esc(ev.start)}"></div>
           <div class="field"><label>Дата завершения</label><input name="endDate" type="date" value="${esc(ev.endDate && ev.endDate !== ev.date ? ev.endDate : '')}"><small>Для однодневного мероприятия оставьте пустым</small></div>
           <div class="field"><label>Время завершения</label><input name="end" type="time" value="${esc(ev.end)}"></div>
@@ -160,6 +160,8 @@
       form.onsubmit = e => {
         e.preventDefault();
         const d = Object.fromEntries(new FormData(form));
+        if (!d.date && !d.dateText.trim()) return toast('Укажите дату начала или подпись с расписанием');
+        if (!d.date && d.endDate) return toast('Укажите дату начала, если задана дата завершения');
         if (d.endDate && d.endDate < d.date) return toast('Дата завершения раньше даты начала');
         const photos = [...new Set(d.photos.split(/\s+/).filter(Boolean))];
         if (photos.some(url => !URL.canParse(url) || new URL(url).protocol !== 'https:')) {

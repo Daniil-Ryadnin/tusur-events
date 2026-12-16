@@ -75,9 +75,63 @@ const DECEMBER_EVENTS = [
   },
 ];
 
+const FILTER_EVENTS = [
+  {
+    id: 'table-tennis-section', title: 'Тренировки по настольному теннису',
+    cover: 'Настольный теннис', category: 'sport', date: '', start: '', endDate: '', end: '',
+    dateText: 'Пн, ср, пт · 19:30–21:00', place: 'СОК ТУСУРа, ул. Вершинина, 76',
+    short: 'Регулярные тренировки спортивной секции ТУСУРа по настольному теннису.',
+    description: 'На сайте спортивных секций опубликовано недельное расписание. Перед первым занятием проверьте актуальность времени у организаторов.',
+    regNote: 'Расписание и контакты секции — на спортивном сайте ТУСУРа.',
+    image: 'https://sport.tusur.ru/assets/sections/nastolnyy-tennis-89144bd045fa475e59855fa715b3525f.png',
+    source: 'https://sport.tusur.ru/ru/sport-v-tusure/sportivnye-sektsii', status: 'published', clicks: 0,
+  },
+  {
+    id: 'tusur-rock-club-rehearsals', title: 'Репетиции рок-клуба ТУСУРа',
+    cover: 'Рок-клуб', category: 'art', date: '', start: '', endDate: '', end: '',
+    dateText: 'По расписанию рок-клуба', place: 'ТУСУР, Томск',
+    short: 'Студенческие группы репетируют и выступают на мероприятиях университета. Можно присоединиться с любым музыкальным жанром.',
+    description: 'Рок-клуб помогает собрать группу и подготовиться к выступлениям. Одна репетиция длится два часа, время согласуют с участниками.',
+    regNote: 'Чтобы присоединиться, напишите в сообщения группы рок-клуба во ВКонтакте.',
+    image: 'https://abiturient.tusur.ru/upload/iblock/872/jra2groa1froj4799ri9lbt10vt8bv60.jpg',
+    source: 'https://abiturient.tusur.ru/student-life/artistic-group/', status: 'published', clicks: 0,
+  },
+  {
+    id: 'crescendo-vocal-studio', title: 'Занятия вокального коллектива «Крещендо»',
+    cover: 'Крещендо', category: 'art', date: '', start: '', endDate: '', end: '',
+    dateText: 'Расписание уточняется у коллектива', place: 'ТУСУР, Томск',
+    short: 'Вокальный коллектив принимает желающих развивать голос и выступать на университетских и городских площадках.',
+    description: '«Крещендо» готовит вокальные номера для мероприятий ТУСУРа и Томска.',
+    regNote: 'Время занятий и условия участия уточняйте у коллектива.',
+    image: 'https://abiturient.tusur.ru/upload/iblock/cd0/fkbwu9rz32456bp1mc8f1227h2ol462v.png',
+    source: 'https://abiturient.tusur.ru/student-life/artistic-group/', status: 'published', clicks: 0,
+  },
+  {
+    id: 'nmk-tusur-2027', title: 'Международная научно-методическая конференция ТУСУР-2027',
+    cover: 'НМК ТУСУР-2027', category: 'science', date: '2027-01-28', endDate: '2027-01-29',
+    start: '', end: '', place: 'ТУСУР, Томск',
+    short: 'Представители вузов, науки и производства обсудят образовательные стандарты и подготовку инженеров.',
+    description: 'Тема конференции — «Современное образование: от технологического суверенитета к технологическому лидерству».',
+    regNote: 'Приём статей завершился 20 ноября. Условия посещения уточняйте у оргкомитета.',
+    source: 'https://aspirantura.tsu.ru/node/813',
+    status: 'published', clicks: 0,
+  },
+  {
+    id: 'go-school-visits-2026', title: '«GO по школам» — профориентационные встречи',
+    cover: 'GO по школам', category: 'youth', date: '2026-10-01', endDate: '2027-05-31',
+    start: '', end: '', dates: [], dateText: 'Заявки до 31 мая 2027 · встречи по договорённости',
+    place: 'Школы в регионах России',
+    short: 'Студенты ТУСУРа встречаются со школьниками и рассказывают об учёбе и выборе профессии.',
+    description: 'Школа может оставить заявку на профориентационную встречу. Место и время согласуют с организаторами.',
+    formUrl: 'https://bitrix.tusur.ru/~FWirE',
+    source: 'https://abiturient.tusur.ru/events/', status: 'published', clicks: 0,
+  },
+];
+
 function seedEvents() {
   return [
     ...DECEMBER_EVENTS,
+    ...FILTER_EVENTS,
     /* ---------- ВУЗ ---------- */
     {
       id: 'radio-fest-2026', title: 'Фестиваль радиоэлектроники', cover: 'Фестиваль радиоэлектроники', category: 'vuz',

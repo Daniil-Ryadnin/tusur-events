@@ -34,9 +34,9 @@ function iso(d) {
 function parseIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
 function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
-function fmtShort(s) { const d = parseIso(s); return d.toLocaleDateString('ru-RU'); }
+function fmtShort(s) { return s ? parseIso(s).toLocaleDateString('ru-RU') : ''; }
 function fmtLong(s) { const d = parseIso(s); return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`; }
-function isPast(ev) { return parseIso(ev.endDate || ev.date) < today(); }
+function isPast(ev) { return !!(ev.endDate || ev.date) && parseIso(ev.endDate || ev.date) < today(); }
 function registrationClosed(ev) { return ev.regClosed || (ev.regDeadline && ev.regDeadline < iso(today())); }
 function isMultiDay(ev) { return ev.endDate && ev.endDate !== ev.date; }
 // Подпись дат для карточки: «20.11.2026», «12.11.2026 – 15.11.2026» или текст, если дата не объявлена
@@ -79,11 +79,14 @@ function ensureData() {
     write(KEYS.favs, { 'student@tusur.ru': ['coffee-with-pro'] });
     try { localStorage.setItem('tep_version', DATA_VERSION); } catch { /* ignore */ }
   }
-  const catalogKey = 'tep_catalog_2026_12';
-  if (!read(catalogKey, false)) {
+  for (const [catalogKey, additions] of [
+    ['tep_catalog_2026_12', DECEMBER_EVENTS],
+    ['tep_catalog_filters_2026_12', FILTER_EVENTS],
+  ]) {
+    if (read(catalogKey, false)) continue;
     const events = Store.events();
     const existing = new Set(events.map(event => event.id));
-    Store.saveEvents([...events, ...DECEMBER_EVENTS.filter(event => !existing.has(event.id))]);
+    Store.saveEvents([...events, ...additions.filter(event => !existing.has(event.id))]);
     write(catalogKey, true);
   }
   if (!Store.user('organizer@tusur.ru')) {
@@ -152,7 +155,7 @@ const Store = {
     return set.has(id);
   },
 };
-function byDate(a, b) { return (a.date + a.start).localeCompare(b.date + b.start); }
+function byDate(a, b) { return ((a.date || '9999') + a.start).localeCompare((b.date || '9999') + b.start); }
 
 function eventOrganizer(event) {
   return event.organizerEmail ?? (DEMO_ORGANIZED_EVENTS.includes(event.id) ? 'organizer@tusur.ru' : '');
