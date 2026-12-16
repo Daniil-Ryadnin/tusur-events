@@ -14,10 +14,8 @@
   <main class="page">
     <div class="container">
       <div class="crumbs"><a href="index.html">Главная</a> / <b>Мероприятия</b><span id="crumbCat"></span></div>
-      <div class="events-heading">
-        <h1 id="pageTitle">Наши мероприятия</h1>
-        <section id="featured" class="featured hidden" aria-label="События на баннере"></section>
-      </div>
+      <h1 id="pageTitle">Наши мероприятия</h1>
+      <section id="featured" class="featured hidden" aria-label="События на баннере"></section>
 
       <div class="tabs">
         <button class="active" data-tab="upcoming">Афиша</button>
@@ -59,7 +57,9 @@
     state.archiveView = 'events';
     state.album = null;
     state.month = today();
-    const coversDate = (event, date) => event.date <= date && (event.endDate || event.date) >= date;
+    const coversDate = (event, date) => event.dates
+      ? event.dates.includes(date)
+      : event.date <= date && (event.endDate || event.date) >= date;
 
     function renderDates() {
       const box = $('#dates');
@@ -190,7 +190,10 @@
     }
 
     function mountFeatured() {
-      const events = Store.published().filter(event => event.bannerStatus === 'approved' && !isPast(event));
+      const upcoming = Store.published().filter(event => !isPast(event));
+      const approved = upcoming.filter(event => event.bannerStatus === 'approved');
+      const featured = FEATURED_EVENTS.map(id => upcoming.find(event => event.id === id && !event.bannerStatus)).filter(Boolean);
+      const events = [...approved, ...featured];
       if (!events.length) return;
       const carousel = $('#featured');
       carousel.classList.remove('hidden');
@@ -198,29 +201,35 @@
       const motion = matchMedia('(prefers-reduced-motion: reduce)');
       carousel.innerHTML = `<div id="featuredSlide"></div>${events.length > 1 ?
         `<div class="featured-controls">${events.map((event, index) =>
-          `<button data-slide="${index}" aria-label="${esc(event.title)}"></button>`).join('')}</div>
-          <button class="btn btn--ghost btn--sm" id="featuredPause"></button>` : ''}`;
+          `<button type="button" class="featured-dot" data-slide="${index}" aria-label="${esc(event.title)}"></button>`).join('')}
+          <button type="button" class="featured-pause" id="featuredPause"></button></div>` : ''}`;
       const controls = $$('[data-slide]', carousel);
       const pause = $('#featuredPause');
       let playing = !motion.matches;
       function show(index) {
         active = index;
         const event = events[index];
-        $('#featuredSlide').innerHTML = `<div class="featured-slide">${cardHtml(event)}
-          <a class="featured-details" href="event.html?id=${encodeURIComponent(event.id)}">
-            <strong>${esc(event.title)}</strong><span>${esc(cardDate(event))} · ${esc(event.place)}</span>
-            <span>${esc(event.short)}</span><span class="link">Подробнее →</span>
-          </a></div>`;
+        const href = `event.html?id=${encodeURIComponent(event.id)}`;
+        const date = event.dateText || fmtLong(event.date) + (event.start ? ` · ${event.start}` : '');
+        $('#featuredSlide').innerHTML = `<article class="featured-slide">
+          <a href="${href}" class="featured-cover" aria-label="${esc(event.title)}">${coverHtml(event, false)}</a>
+          <div class="featured-details">
+            <p class="featured-date">${esc(date)}</p>
+            <h2><a href="${href}">${esc(event.title)}</a></h2>
+            <p>${esc(event.short)}</p>
+            <a class="featured-link" href="${href}">Подробнее <span aria-hidden="true">→</span></a>
+          </div></article>`;
         controls.forEach((button, i) => button.setAttribute('aria-pressed', String(i === active)));
       }
       show(0);
       if (!pause) return;
-      const updatePause = () => { pause.textContent = playing ? 'Пауза' : 'Продолжить'; };
+      const updatePause = () => {
+        pause.textContent = playing ? 'Ⅱ' : '▶';
+        pause.setAttribute('aria-label', playing ? 'Приостановить автопрокрутку' : 'Возобновить автопрокрутку');
+      };
       updatePause();
       pause.onclick = () => { playing = !playing; updatePause(); };
       controls.forEach((button, index) => button.onclick = () => {
-        playing = false;
-        updatePause();
         show(index);
       });
       setInterval(() => {

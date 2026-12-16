@@ -34,9 +34,50 @@ const ULK = 'УЛК ТУСУР (ул. Красноармейская, 146)';
 const MCA = 'Международная цифровая академия ТУСУР (ул. Красноармейская, 146, 2 этаж)';
 const GK = 'Главный корпус ТУСУР (пр. Ленина, 40)';
 const SK = 'Спорткомплекс ТУСУР (ул. Вершинина, 47)';
+const TUSUR_ANNOUNCEMENTS = 'https://tusur.ru/ru/novosti-i-meropriyatiya/anonsy-meropriyatiy/prosmotr/-/';
+const FEATURED_EVENTS = [
+  'infotecs-test-lab-2026', 'engineering-graphics-2026', 'microecon-olympiad-2026',
+  'school-olympiad-prep-2026', 'na-vysote-drones',
+];
+
+const DECEMBER_EVENTS = [
+  {
+    id: 'infotecs-test-lab-2026', title: 'Как собрать тестовую лабораторию из 30+ устройств?',
+    cover: 'Тестовая лаборатория', category: 'vuz', date: '2026-12-17', start: '15:00',
+    endDate: '2026-12-17', end: '', place: MCA + ', лекционная аудитория',
+    short: 'Инженер АО «ИнфоТеКС» Евгений Деркач расскажет об автоматизации испытаний и удалённом управлении оборудованием.',
+    description: 'На открытой лекции разберут, как объединить в одной тестовой лаборатории IP-камеры, планшеты, одноплатные компьютеры и другие устройства. Евгений Деркач поделится опытом настройки сети и автоматизации проверок после переноса оборудования в Томск.',
+    image: 'https://it-hub-back.tusur.ru/api/v1/file/marketplace/6f70972f676bcd5b5fc227fa7f6a1751.png',
+    formUrl: 'https://forms.yandex.ru/u/6b0d3c5b974ab21ea66c6548/',
+    source: IT_HUB + 'otkrytaya-lektsiya-kak-sobrat-testovuyu-laboratoriyu-iz-30-ustroystv-opyt-inzhenera-ao-infoteks',
+    status: 'published', clicks: 0,
+  },
+  {
+    id: 'engineering-graphics-2026', title: 'Студенческая олимпиада по инженерной графике',
+    cover: 'Инженерная графика', category: 'fac', date: '2026-12-15', endDate: '2026-12-19',
+    start: '09:00', end: '16:00', dates: ['2026-12-15', '2026-12-19'],
+    dateText: '15 и 19 декабря, 09:00–16:00', place: 'Радиотехнический корпус ТУСУРа, ауд. 501',
+    short: 'Внутривузовская олимпиада для студентов 1–2 курсов с высокими баллами по инженерной и компьютерной графике.',
+    description: 'Работу можно выполнить на ватмане или в графическом редакторе. Участники могут принести свой ноутбук.',
+    regNote: 'По вопросам участия обращайтесь к Н. Ю. Гришаевой: nataliia.i.grishaeva@tusur.ru.',
+    source: TUSUR_ANNOUNCEMENTS + 'sobytie-vnutrivuzovskaya-studencheskaya-olimpiada-po-inzhenernoy-grafike--4',
+    status: 'published', clicks: 0,
+  },
+  {
+    id: 'school-olympiad-prep-2026', title: 'Олимпиадная подготовка для школьников',
+    cover: 'Олимпиадная подготовка', category: 'vuz', date: '2026-09-01', endDate: '2027-03-31',
+    start: '', end: '', dates: [], dateText: 'До 31 марта 2027 · регистрация до 26 февраля',
+    place: GK,
+    short: 'Подготовка к олимпиадам по русскому языку, физике и математике в ТУСУРе.',
+    description: 'Программа идёт в 2026/27 учебном году. Условия участия и форму записи опубликовала приёмная комиссия ТУСУРа.',
+    formUrl: 'https://bitrix.tusur.ru/~Jqll9', regDeadline: '2027-02-26',
+    source: 'https://abiturient.tusur.ru/events/', status: 'published', clicks: 0,
+  },
+];
 
 function seedEvents() {
   return [
+    ...DECEMBER_EVENTS,
     /* ---------- ВУЗ ---------- */
     {
       id: 'radio-fest-2026', title: 'Фестиваль радиоэлектроники', cover: 'Фестиваль радиоэлектроники', category: 'vuz',

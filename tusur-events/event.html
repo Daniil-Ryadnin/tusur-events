@@ -22,7 +22,7 @@
       const reg = user && Store.regs(user.email)[ev.id];
       let button;
       if (isPast(ev)) button = '<button class="btn btn--primary btn--block" disabled>Мероприятие завершено</button>';
-      else if (ev.regClosed) button = '<button class="btn btn--primary btn--block" disabled>Приём заявок завершён</button>';
+      else if (registrationClosed(ev)) button = '<button class="btn btn--primary btn--block" disabled>Приём заявок завершён</button>';
       else if (!ev.formUrl && ev.regNote) button = '';
       else if (!ev.formUrl) button = '<button class="btn btn--primary btn--block" disabled>Регистрация скоро откроется</button>';
       else button = `<button class="btn btn--primary btn--block" id="regBtn">${reg ? 'Открыть форму регистрации ещё раз' : 'Зарегистрироваться'}</button>`;
@@ -35,7 +35,7 @@
           <dt>Место проведения:</dt><dd>${esc(ev.place)}</dd>
         </dl>
         ${button}
-        ${!isPast(ev) && !ev.regClosed && ev.formUrl ? `<div class="side__note">Регистрация проходит ${formPlace(ev)} — откроется в новой вкладке</div>` : ''}
+        ${!isPast(ev) && !registrationClosed(ev) && ev.formUrl ? `<div class="side__note">Регистрация проходит ${formPlace(ev)} — откроется в новой вкладке</div>` : ''}
         ${!isPast(ev) && ev.regNote ? `<div class="side__hint">${esc(ev.regNote)}</div>` : ''}
         ${ev.source ? `<a class="side__source" href="${esc(ev.source)}" target="_blank" rel="noopener">Страница мероприятия у организатора ↗</a>` : ''}
         ${reg ? `<div class="side__status">✓ Мероприятие добавлено в «Мои мероприятия».<br>
@@ -43,7 +43,7 @@
             <div style="margin-top:6px"><a class="link" href="#" id="unreg">Убрать из моих мероприятий</a></div></div>` : ''}
         <div class="side__actions">
           ${user ? `<button class="btn btn--ghost btn--sm" id="favBtn">${Store.favs(user.email).includes(ev.id) ? '★ В избранном' : '☆ В избранное'}</button>` : ''}
-          <button class="btn btn--ghost btn--sm" id="icsBtn">📅 В календарь</button>
+          ${ev.dates?.length === 0 ? '' : '<button class="btn btn--ghost btn--sm" id="icsBtn">📅 В календарь</button>'}
           <button class="btn btn--ghost btn--sm" id="shareBtn">Поделиться</button>
         </div>
         ${user && user.role === 'admin' ? `<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
@@ -100,7 +100,8 @@
       if (unreg) unreg.onclick = e => { e.preventDefault(); Store.setReg(user.email, ev.id, false); render(); };
       const favBtn = $('#favBtn');
       if (favBtn) favBtn.onclick = () => { Store.toggleFav(user.email, ev.id); render(); };
-      $('#icsBtn').onclick = () => downloadIcs(ev);
+      const icsBtn = $('#icsBtn');
+      if (icsBtn) icsBtn.onclick = () => downloadIcs(ev);
       $('#shareBtn').onclick = async () => {
         try { await navigator.clipboard.writeText(location.href); toast('Ссылка скопирована'); }
         catch { toast(location.href); }
@@ -110,10 +111,18 @@
     // Файл .ics для добавления мероприятия в календарь
     function downloadIcs(ev) {
       const dt = (d, t) => t ? ':' + d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00' : ';VALUE=DATE:' + d.replace(/-/g, '');
-      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TUSUR//Events//RU', 'BEGIN:VEVENT',
-        `UID:${ev.id}@events.tusur.ru`, 'DTSTART' + dt(ev.date, ev.start), 'DTEND' + dt(ev.end ? ev.endDate || ev.date : iso(addDays(parseIso(ev.endDate || ev.date), 1)), ev.end),
-        `SUMMARY:${ev.title}`, `LOCATION:${ev.place}`, `DESCRIPTION:${ev.short}`, `URL:${location.href}`,
-        'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const dates = ev.dates || [ev.date];
+      const icsEvents = dates.flatMap(date => {
+        const lastDate = ev.dates ? date : ev.endDate || date;
+        const endDate = ev.end ? lastDate : iso(addDays(parseIso(lastDate), 1));
+        return ['BEGIN:VEVENT',
+          `UID:${ev.id}${ev.dates ? "-" + date : ""}@events.tusur.ru`,
+          'DTSTART' + dt(date, ev.start),
+          ...(ev.start && !ev.end ? [] : ['DTEND' + dt(endDate, ev.end)]),
+          `SUMMARY:${ev.title}`, `LOCATION:${ev.place}`, `DESCRIPTION:${ev.short}`, `URL:${location.href}`,
+          'END:VEVENT'];
+      });
+      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TUSUR//Events//RU', ...icsEvents, 'END:VCALENDAR'].join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
       a.download = ev.id + '.ics';

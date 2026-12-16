@@ -344,29 +344,47 @@ th { background: var(--bg-soft); }
 .date.has { border-color: var(--blue); background: #e9f1ff; }
 .date.has.active { color: white; background: var(--blue); }
 .date.has.active::after { background: white; }
-.events-heading { display: flex; align-items: flex-start; gap: 24px; margin-bottom: 22px; }
-.events-heading h1 { flex: 0 1 auto; }
-.featured { flex: 1; min-width: 0; padding: 16px; background: #f2f5fc; border-radius: 16px; }
-.featured-slide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 16px; }
-.featured-slide .cover { padding: 34px 14px 12px; }
-.featured-slide .cover__title { font-size: clamp(14px, 2vw, 22px); }
-.featured-slide .card__desc { display: none; }
-.featured-details { display: grid; gap: 8px; overflow-wrap: anywhere; }
-.featured-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
-.featured-controls button { border: 0; width: 32px; height: 24px; padding: 0; background: transparent; cursor: pointer; }
-.featured-controls button::before { content: ""; display: block; height: 5px; background: #9aa8c3; border-radius: 9px; }
-.featured-controls button[aria-pressed="true"]::before { background: var(--blue); }
+.featured { margin-bottom: 32px; border-radius: 22px; background: #272060; color: white; overflow: hidden; }
+.featured-slide { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr); min-height: 330px; }
+.featured-cover { position: relative; display: block; min-width: 0; min-height: 100%; }
+.featured-cover .cover { height: 100%; min-height: 255px; aspect-ratio: auto; padding: 48px; }
+.featured-cover .cover img { object-fit: cover; }
+.featured-cover .cover__title { font-size: clamp(24px, 3.75vw, 55px); max-width: 100%; }
+.featured-cover .cover:has(img)::after { display: none; }
+.featured-details {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(24px, 4vw, 54px);
+  padding-bottom: 30px;
+  background: linear-gradient(130deg, #33256d, #40216a 70%, #592b71);
+  overflow-wrap: anywhere;
+}
+.featured-details h2 { margin: 0; color: white; font-size: clamp(26px, 3vw, 43px); line-height: 1.12; }
+.featured-details h2 a { color: inherit; }
+.featured-details p { max-width: 48ch; margin: 0; color: #ede6ff; }
+.featured-details .featured-date { color: #e7d6ff; font-weight: 700; }
+.featured-link { color: #272060; background: #fff; padding: 9px 16px; border-radius: 8px; font-weight: 700; }
+.featured-link:hover { color: #272060; background: #e7d6ff; }
+.featured-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 5px; padding: 7px clamp(24px, 4vw, 54px); }
+.featured-controls button { border: 0; min-width: 28px; min-height: 32px; padding: 6px; background: transparent; color: white; cursor: pointer; }
+.featured-dot::before { content: ""; display: block; width: 10px; height: 10px; margin: auto; border: 1px solid #e7d6ff; border-radius: 3px; }
+.featured-dot[aria-pressed="true"]::before { background: white; }
+.featured-pause { font: inherit; font-weight: 700; }
+.featured :focus-visible { outline: 2px solid #f6db84; outline-offset: -2px; }
+@media (max-width: 700px) {
+  .featured-slide { grid-template-columns: 1fr; }
+  .featured-cover .cover { min-height: 0; height: auto; aspect-ratio: 2 / 1; padding: 22px; }
+  .featured-details { padding-bottom: 24px; }
+  .featured-controls { justify-content: center; }
+}
 .gallery-photo { color: inherit; background: white; border: 1px solid var(--line); padding: 8px; border-radius: 12px; font: inherit; cursor: pointer; }
 .gallery-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
 .gallery-heading { grid-column: 1 / -1; }
 .gallery-preview { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
 .banner-request { border-top: 1px solid var(--line); padding: 12px 0; }
-@media (max-width: 860px) {
-  .events-heading { display: block; }
-}
-@media (max-width: 520px) {
-  .featured-slide { grid-template-columns: 1fr; }
-}
 /* ---------- Адаптив ---------- */
 @media (max-width: 1100px) {
   .container { padding: 0 32px; }

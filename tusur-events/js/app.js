@@ -37,6 +37,7 @@ function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); retu
 function fmtShort(s) { const d = parseIso(s); return d.toLocaleDateString('ru-RU'); }
 function fmtLong(s) { const d = parseIso(s); return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`; }
 function isPast(ev) { return parseIso(ev.endDate || ev.date) < today(); }
+function registrationClosed(ev) { return ev.regClosed || (ev.regDeadline && ev.regDeadline < iso(today())); }
 function isMultiDay(ev) { return ev.endDate && ev.endDate !== ev.date; }
 // Подпись дат для карточки: «20.11.2026», «12.11.2026 – 15.11.2026» или текст, если дата не объявлена
 function cardDate(ev) { return ev.dateText || fmtShort(ev.date) + (isMultiDay(ev) ? ' – ' + fmtShort(ev.endDate) : ''); }
@@ -77,6 +78,13 @@ function ensureData() {
     write(KEYS.regs, { 'student@tusur.ru': { 'radio-fest-2026': Date.now(), 'mission-career': Date.now() - 864e6 } });
     write(KEYS.favs, { 'student@tusur.ru': ['coffee-with-pro'] });
     try { localStorage.setItem('tep_version', DATA_VERSION); } catch { /* ignore */ }
+  }
+  const catalogKey = 'tep_catalog_2026_12';
+  if (!read(catalogKey, false)) {
+    const events = Store.events();
+    const existing = new Set(events.map(event => event.id));
+    Store.saveEvents([...events, ...DECEMBER_EVENTS.filter(event => !existing.has(event.id))]);
+    write(catalogKey, true);
   }
   if (!Store.user('organizer@tusur.ru')) {
     Store.saveUsers([...Store.users(), { email: 'organizer@tusur.ru', password: 'organizer', name: 'Организатор ТУСУРа', role: 'organizer' }]);
@@ -209,7 +217,7 @@ function cardHtml(ev) {
   const reg = user && Store.regs(user.email)[ev.id];
   const tags = [];
   if (isPast(ev)) tags.push('<span class="tag tag--off">Завершено</span>');
-  else if (ev.regClosed) tags.push('<span class="tag tag--off">Приём заявок завершён</span>');
+  else if (registrationClosed(ev)) tags.push('<span class="tag tag--off">Приём заявок завершён</span>');
   else if (!ev.formUrl && !ev.regNote) tags.push('<span class="tag tag--warn">Регистрация скоро</span>');
   if (reg) tags.push('<span class="tag tag--ok">✓ Вы записаны</span>');
   return `<article class="card">
