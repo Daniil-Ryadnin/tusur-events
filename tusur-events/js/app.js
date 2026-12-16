@@ -78,12 +78,21 @@ function ensureData() {
     write(KEYS.favs, { 'student@tusur.ru': ['coffee-with-pro'] });
     try { localStorage.setItem('tep_version', DATA_VERSION); } catch { /* ignore */ }
   }
+  if (!Store.user('organizer@tusur.ru')) {
+    Store.saveUsers([...Store.users(), { email: 'organizer@tusur.ru', password: 'organizer', name: 'Организатор ТУСУРа', role: 'organizer' }]);
+  }
 }
 function resetData() { try { localStorage.removeItem('tep_version'); } catch { /* ignore */ } ensureData(); }
 
 /* ---------- Хранилище ---------- */
 const Store = {
-  events() { return read(KEYS.events, []); },
+  events() {
+    return read(KEYS.events, []).map(event => ({
+      ...event,
+      image: event.image ?? EVENT_IMAGES[event.id],
+      photos: event.photos ?? EVENT_PHOTOS[event.id],
+    }));
+  },
   saveEvents(list) { write(KEYS.events, list); },
   event(id) { return this.events().find(e => e.id === id); },
   upsertEvent(ev) {
@@ -100,6 +109,17 @@ const Store = {
   },
   // Публичный список: только опубликованные, отсортированные по дате
   published() { return this.events().filter(e => e.status === 'published').sort(byDate); },
+  requestBanner(id) {
+    const event = this.event(id);
+    if (!canRequestBanner(event) || ['pending', 'approved'].includes(event.bannerStatus)) return;
+    this.upsertEvent({ ...event, bannerStatus: 'pending' });
+  },
+  reviewBanner(id, status) {
+    const event = this.event(id);
+    if (Auth.role() !== 'admin' || !event || !['approved', 'rejected'].includes(status)) return;
+    if (event.bannerStatus !== 'pending' && !(event.bannerStatus === 'approved' && status === 'rejected')) return;
+    this.upsertEvent({ ...event, bannerStatus: status });
+  },
 
   users() { return read(KEYS.users, []); },
   saveUsers(list) { write(KEYS.users, list); },
@@ -125,6 +145,16 @@ const Store = {
   },
 };
 function byDate(a, b) { return (a.date + a.start).localeCompare(b.date + b.start); }
+
+function eventOrganizer(event) {
+  return event.organizerEmail ?? (DEMO_ORGANIZED_EVENTS.includes(event.id) ? 'organizer@tusur.ru' : '');
+}
+
+function canRequestBanner(event) {
+  const user = Auth.current();
+  return event && user?.role === 'organizer' && eventOrganizer(event) === user.email &&
+    event.status === 'published' && !isPast(event);
+}
 
 /* ---------- Авторизация ---------- */
 const Auth = {
@@ -167,7 +197,7 @@ function coverHtml(ev, withChip = true) {
   const cat = CATEGORIES[ev.category] || CATEGORIES.vuz;
   const text = ev.cover || ev.title;
   return `<div class="cover">
-    ${ev.image ? `<img src="${esc(ev.image)}" alt="">` : COVER_SVG}
+    ${ev.image ? `<img src="${esc(ev.image)}" alt="${esc(ev.title)}">` : COVER_SVG}
     ${withChip ? `<span class="chip" style="color:${cat.color}"><span class="dot" style="background:${cat.color}"></span>${esc(cat.name)}</span>` : ''}
     ${ev.image ? '' : `<div class="cover__title ${text.length > 12 ? 'cover__title--long' : ''}">${esc(text)}</div>`}
   </div>`;
@@ -290,6 +320,7 @@ function openLogin(after) {
     <p>Войдите, чтобы сохранять мероприятия в личном кабинете и добавлять их в избранное.</p>
     <div class="demo">Демо-доступ:
       <button data-demo="student@tusur.ru|student">участник</button> ·
+      <button data-demo="organizer@tusur.ru|organizer">организатор</button> ·
       <button data-demo="admin@tusur.ru|admin">администратор</button>
     </div>
     <form id="loginForm">

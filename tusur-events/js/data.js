@@ -8,6 +8,28 @@
      source    — страница мероприятия у организатора. */
 
 const IT_HUB = 'https://it-hub.tusur.ru/events/';
+const EVENT_IMAGES = {
+  'essu-2026': 'https://emc.tusur.ru/wp-content/uploads/2026/11/essu_2026-1-edited-1024x682.png',
+  "hiv-prevention": "https://storage.tusur.ru/files/194845/1024-686/01.png",
+  "morozov-visit": "https://storage.tusur.ru/files/194828/1024-686/01.png",
+  "myvmeste-good-deeds": "https://storage.tusur.ru/files/194574/1024-686/01.png",
+  "na-vysote-drones": "https://storage.tusur.ru/files/194231/1024-686/%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F.png",
+  "pamyat-v-kadre": "https://storage.tusur.ru/files/194593/1024-686/01.png",
+  "soyuzmash-stories": "https://storage.tusur.ru/files/194482/1024-686/01.png",
+  "startup-poligon-ip": "https://storage.tusur.ru/files/194759/1024-686/01.png",
+  "startup-poligon-pitch": "https://storage.tusur.ru/files/194759/1024-686/01.png",
+  "ya-professional-2026": "https://storage.tusur.ru/files/194757/1024-686/01.png",
+};
+// Фотографии из отчёта об ЭССУ-2026: https://emc.tusur.ru/essu-2026/
+const EVENT_PHOTOS = {
+  'essu-2026': [
+    EVENT_IMAGES['essu-2026'],
+    'https://emc.tusur.ru/wp-content/uploads/2026/11/salif-kante_01-768x1024-1.jpg',
+    'https://emc.tusur.ru/wp-content/uploads/2026/11/essu-1-edited.jpg',
+    'https://emc.tusur.ru/wp-content/uploads/2026/11/essu-2-edited-1024x1024.jpg',
+  ],
+};
+const DEMO_ORGANIZED_EVENTS = ['na-vysote-drones', 'microecon-olympiad-2026'];
 const ULK = 'УЛК ТУСУР (ул. Красноармейская, 146)';
 const MCA = 'Международная цифровая академия ТУСУР (ул. Красноармейская, 146, 2 этаж)';
 const GK = 'Главный корпус ТУСУР (пр. Ленина, 40)';

@@ -14,21 +14,38 @@
   <main class="page">
     <div class="container">
       <div class="crumbs"><a href="index.html">Главная</a> / <b>Мероприятия</b><span id="crumbCat"></span></div>
-      <h1 id="pageTitle">Наши мероприятия</h1>
+      <div class="events-heading">
+        <h1 id="pageTitle">Наши мероприятия</h1>
+        <section id="featured" class="featured hidden" aria-label="События на баннере"></section>
+      </div>
 
       <div class="tabs">
         <button class="active" data-tab="upcoming">Афиша</button>
+        <button data-tab="mine">Мои мероприятия</button>
         <button data-tab="archive">Архив</button>
       </div>
 
-      <div class="dates" id="dates"></div>
+      <div id="calendar">
+        <div class="calendar-controls">
+          <button class="btn btn--ghost btn--sm" id="prevMonth" aria-label="Предыдущий месяц">←</button>
+          <strong id="calendarMonth"></strong>
+          <button class="btn btn--ghost btn--sm" id="nextMonth" aria-label="Следующий месяц">→</button>
+          <label>Выбрать дату <input id="datePicker" type="date"></label>
+        </div>
+        <div class="dates" id="dates"></div>
+      </div>
 
       <div class="toolbar">
-        <div class="toolbar__search"><input id="search" type="search" placeholder="Поиск мероприятий"></div>
+        <div class="toolbar__search"><input id="search" type="search" aria-label="Поиск мероприятий" placeholder="Поиск мероприятий"></div>
         <div id="cats" style="display:flex;gap:8px;flex-wrap:wrap"></div>
         <button class="btn btn--ghost btn--sm hidden" id="resetTop">✕ Сбросить фильтры</button>
       </div>
 
+      <div class="tabs hidden" id="archiveViews" aria-label="Вид архива">
+        <button class="active" data-view="events">Мероприятия</button>
+        <button data-view="photos">Все фото</button>
+        <button data-view="albums">Альбомы</button>
+      </div>
       <div class="grid" id="grid"></div>
     </div>
   </main>
@@ -39,25 +56,50 @@
     const params = new URLSearchParams(location.search);
     // Неизвестное направление в адресе (например, ?cat=foo) игнорируется
     const state = { tab: 'upcoming', date: null, cat: CATEGORIES[params.get('cat')] ? params.get('cat') : null, q: '' };
-    const DAYS = 14;
+    state.archiveView = 'events';
+    state.album = null;
+    state.month = today();
+    const coversDate = (event, date) => event.date <= date && (event.endDate || event.date) >= date;
 
     function renderDates() {
       const box = $('#dates');
-      if (state.tab === 'archive') { box.classList.add('hidden'); return; }
-      box.classList.remove('hidden');
-      const evDates = new Set();
-      Store.published().filter(e => !state.cat || e.category === state.cat).forEach(e => {
-        // многодневные мероприятия отмечаются на каждом дне
-        for (let d = parseIso(e.date); d <= parseIso(e.endDate || e.date); d = addDays(d, 1)) evDates.add(iso(d));
-      });
+      $('#calendar').classList.toggle('hidden', state.tab !== 'upcoming');
+      if (state.tab !== 'upcoming') return;
+      $('#datePicker').value = state.date || '';
+      const selected = state.month;
+      const start = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      $('#calendarMonth').textContent = start.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      const days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+      const events = Store.published().filter(e => !state.cat || e.category === state.cat);
       let html = `<button class="date date--all ${state.date ? '' : 'active'}" data-date=""><b>Все</b><span>даты</span></button>`;
-      for (let i = 0; i < DAYS; i++) {
-        const d = addDays(today(), i), key = iso(d), wd = d.getDay();
-        html += `<button class="date ${wd === 0 || wd === 6 ? 'weekend' : ''} ${evDates.has(key) ? 'has' : ''} ${state.date === key ? 'active' : ''}"
-          data-date="${key}" title="${fmtLong(key)}"><b>${d.getDate()}</b><span>${WEEKDAYS[wd]}</span></button>`;
+      for (let i = 0; i < days; i++) {
+        const d = addDays(start, i), key = iso(d), wd = d.getDay();
+        const hasEvent = events.some(event => coversDate(event, key));
+        html += `<button class="date ${wd === 0 || wd === 6 ? 'weekend' : ''} ${hasEvent ? 'has' : ''} ${state.date === key ? 'active' : ''}"
+          data-date="${key}" aria-pressed="${state.date === key}" aria-label="${fmtLong(key)}${hasEvent ? ', есть мероприятия' : ''}"><b>${d.getDate()}</b><span>${WEEKDAYS[wd]}</span></button>`;
       }
+      const scrollLeft = box.scrollLeft;
       box.innerHTML = html;
-      $$('[data-date]', box).forEach(b => b.onclick = () => { state.date = b.dataset.date || null; render(); });
+      box.scrollLeft = scrollLeft;
+      $$('[data-date]', box).forEach(b => b.onclick = () => {
+        selectDate(b.dataset.date);
+        $(b.dataset.date ? `[data-date="${b.dataset.date}"]` : '[data-date=""]').focus({ preventScroll: true });
+      });
+    }
+
+    function selectDate(date) {
+      state.date = date || null;
+      if (state.date) state.month = parseIso(state.date);
+      render();
+      const selected = $('.date.active');
+      if (selected) $('#dates').scrollLeft = selected.offsetLeft;
+    }
+
+    function changeMonth(direction) {
+      state.month = new Date(state.month.getFullYear(), state.month.getMonth() + direction, 1);
+      state.date = null;
+      $('#dates').scrollLeft = 0;
+      render();
     }
 
     function renderCats() {
@@ -77,39 +119,136 @@
 
     function renderGrid() {
       const q = state.q.trim().toLowerCase();
-      let list = Store.published().filter(e => state.tab === 'archive' ? isPast(e) : !isPast(e));
+      const user = Auth.current();
+      if (state.tab === 'mine' && !user) {
+        $('#resetTop').classList.add('hidden');
+        $('#grid').innerHTML = '<div class="empty"><b>Войдите, чтобы увидеть свои мероприятия</b><button class="btn btn--primary" id="mineLogin">Войти</button></div>';
+        $('#mineLogin').onclick = () => openLogin(render);
+        return;
+      }
+      let list = Store.published().filter(event => {
+        if (state.tab === 'archive') return isPast(event);
+        if (state.tab === 'mine') return Store.regs(user.email)[event.id] || Store.favs(user.email).includes(event.id) ||
+          (user.role === 'organizer' && eventOrganizer(event) === user.email);
+        return state.date ? coversDate(event, state.date) : !isPast(event);
+      });
       if (state.tab === 'archive') list.reverse();
       if (state.cat) list = list.filter(e => e.category === state.cat);
-      if (state.date && state.tab === 'upcoming') list = list.filter(e => e.date <= state.date && (e.endDate || e.date) >= state.date);
       if (q) list = list.filter(e => (e.title + ' ' + e.short + ' ' + e.place).toLowerCase().includes(q));
       const filtered = !!((state.date && state.tab === 'upcoming') || state.cat || q);  // в архиве дата не действует
       $('#resetTop').classList.toggle('hidden', !filtered);
+      if (state.tab === 'archive' && state.archiveView !== 'events') return renderGallery(list);
       $('#grid').innerHTML = list.length ? list.map(cardHtml).join('') : filtered
         ? `<div class="empty" style="grid-column:1/-1"><b>Нет событий по выбранным фильтрам</b>
              Измените дату, направление или поисковый запрос.
              <div style="margin-top:16px"><button class="btn btn--primary" data-reset>Сбросить фильтры</button></div></div>`
-        : `<div class="empty" style="grid-column:1/-1"><b>${state.tab === 'archive' ? 'В архиве пока пусто' : 'Предстоящих мероприятий пока нет'}</b>Загляните позже.</div>`;
+        : `<div class="empty" style="grid-column:1/-1"><b>${{archive: 'В архиве пока пусто', mine: 'У вас пока нет сохранённых мероприятий и записей', upcoming: 'Предстоящих мероприятий пока нет'}[state.tab]}</b></div>`;
       const rb = $('[data-reset]'); if (rb) rb.onclick = resetFilters;
+    }
+
+    function renderGallery(events) {
+      const albums = events.filter(event => event.photos?.length);
+      const album = albums.find(event => event.id === state.album);
+      const photo = (url, event, index) => `<button class="gallery-photo" data-photo="${esc(url)}" data-caption="${esc(event.title)}">
+        <img loading="lazy" src="${esc(url)}" alt="${esc(event.title)}, фото ${index + 1}"></button>`;
+      const grid = $('#grid');
+      if (!albums.length) {
+        grid.innerHTML = '<div class="empty"><b>В архиве пока нет фотографий</b></div>';
+        return;
+      }
+      if (state.archiveView === 'albums' && !album) {
+        grid.innerHTML = albums.map(event => `<button class="gallery-photo" data-album="${esc(event.id)}">
+          <img loading="lazy" src="${esc(event.photos[0])}" alt=""><b>${esc(event.title)}</b> · ${event.photos.length}</button>`).join('');
+      } else {
+        grid.innerHTML = (album ? `<div class="gallery-heading"><button class="btn btn--ghost" data-album="">← Альбомы</button><h2>${esc(album.title)}</h2></div>` : '') +
+          (album ? [album] : albums).flatMap(event => event.photos.map((url, index) => photo(url, event, index))).join('');
+      }
+      $$('[data-album]', grid).forEach(button => button.onclick = () => {
+        state.album = button.dataset.album;
+        renderGrid();
+      });
+      $$('[data-photo]', grid).forEach(button => button.onclick = () => modal(
+        `<img class="gallery-preview" src="${esc(button.dataset.photo)}" alt="${esc(button.dataset.caption)}"><p>${esc(button.dataset.caption)}</p>`
+      ));
     }
 
     function resetFilters() {
       state.date = null; state.cat = null; state.q = '';
+      state.month = today();
+      $('#dates').scrollLeft = 0;
       $('#search').value = '';
       const url = new URL(location.href); url.searchParams.delete('cat'); history.replaceState(null, '', url);
       $$('.nav a').forEach(a => a.classList.remove('active'));
       render();
     }
 
-    function render() { renderDates(); renderCats(); renderGrid(); }
+    function render() {
+      $('#archiveViews').classList.toggle('hidden', state.tab !== 'archive');
+      renderDates();
+      renderCats();
+      renderGrid();
+    }
 
-    $$('.tabs button').forEach(b => b.onclick = () => {
+    function mountFeatured() {
+      const events = Store.published().filter(event => event.bannerStatus === 'approved' && !isPast(event));
+      if (!events.length) return;
+      const carousel = $('#featured');
+      carousel.classList.remove('hidden');
+      let active = 0;
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      carousel.innerHTML = `<div id="featuredSlide"></div>${events.length > 1 ?
+        `<div class="featured-controls">${events.map((event, index) =>
+          `<button data-slide="${index}" aria-label="${esc(event.title)}"></button>`).join('')}</div>
+          <button class="btn btn--ghost btn--sm" id="featuredPause"></button>` : ''}`;
+      const controls = $$('[data-slide]', carousel);
+      const pause = $('#featuredPause');
+      let playing = !motion.matches;
+      function show(index) {
+        active = index;
+        const event = events[index];
+        $('#featuredSlide').innerHTML = `<div class="featured-slide">${cardHtml(event)}
+          <a class="featured-details" href="event.html?id=${encodeURIComponent(event.id)}">
+            <strong>${esc(event.title)}</strong><span>${esc(cardDate(event))} · ${esc(event.place)}</span>
+            <span>${esc(event.short)}</span><span class="link">Подробнее →</span>
+          </a></div>`;
+        controls.forEach((button, i) => button.setAttribute('aria-pressed', String(i === active)));
+      }
+      show(0);
+      if (!pause) return;
+      const updatePause = () => { pause.textContent = playing ? 'Пауза' : 'Продолжить'; };
+      updatePause();
+      pause.onclick = () => { playing = !playing; updatePause(); };
+      controls.forEach((button, index) => button.onclick = () => {
+        playing = false;
+        updatePause();
+        show(index);
+      });
+      setInterval(() => {
+        if (playing && !document.hidden && !carousel.matches(':hover, :focus-within')) show((active + 1) % events.length);
+      }, 7000);
+    }
+
+    $$('[data-tab]').forEach(b => b.onclick = () => {
       state.tab = b.dataset.tab;
-      $$('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+      $$('[data-tab]').forEach(x => x.classList.toggle('active', x === b));
       render();
+    });
+    $$('[data-view]').forEach(button => button.onclick = () => {
+      state.archiveView = button.dataset.view;
+      state.album = null;
+      $$('[data-view]').forEach(item => item.classList.toggle('active', item === button));
+      renderGrid();
+    });
+    $('#datePicker').onchange = e => selectDate(e.target.value);
+    $('#prevMonth').onclick = () => changeMonth(-1);
+    $('#nextMonth').onclick = () => changeMonth(1);
+    document.addEventListener('click', event => {
+      if (state.tab === 'mine' && event.target.closest('[data-fav]')) renderGrid();
     });
     $('#search').oninput = e => { state.q = e.target.value; renderGrid(); };
     $('#resetTop').onclick = resetFilters;
     render();
+    mountFeatured();
   </script>
 </body>
 </html>

@@ -83,12 +83,18 @@
             <div class="event__sub">${esc(ev.title)}</div>
             <div class="event__date">${esc(rangeText(ev))}</div>
             <div class="event__text">${paragraphs}</div>
+            ${canRequestBanner(ev) ? ({
+              pending: '<p>Заявка на баннер на рассмотрении.</p>',
+              approved: '<p>Мероприятие одобрено для показа на баннере.</p>',
+            }[ev.bannerStatus] || '<button class="btn btn--ghost" id="requestBanner">Подать заявку на баннер</button>') : ''}
             ${program}
           </div>
           ${sideHtml(ev, user)}
         </div>`;
 
       const regBtn = $('#regBtn');
+      const requestBanner = $('#requestBanner');
+      if (requestBanner) requestBanner.onclick = () => { Store.requestBanner(id); render(); };
       if (regBtn) regBtn.onclick = () => startRegistration(ev, () => { render(); toast('Форма регистрации открыта в новой вкладке'); });
       const unreg = $('#unreg');
       if (unreg) unreg.onclick = e => { e.preventDefault(); Store.setReg(user.email, ev.id, false); render(); };

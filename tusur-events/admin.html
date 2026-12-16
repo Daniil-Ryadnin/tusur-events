@@ -26,7 +26,7 @@
     function route() {
       const h = location.hash.slice(1);
       if (h.startsWith('edit=')) return { sec: 'edit', id: decodeURIComponent(h.slice(5)) };
-      return { sec: ['overview', 'events', 'new', 'users', 'data'].includes(h) ? h : 'overview' };
+      return { sec: ['overview', 'events', 'new', 'users', 'banner', 'data'].includes(h) ? h : 'overview' };
     }
 
     /* ---- Обзор ---- */
@@ -133,6 +133,11 @@
           <div class="field full"><label>Страница мероприятия у организатора (URL)</label><input name="source" type="url" value="${esc(ev.source || '')}"></div>
           <div class="field full"><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input name="regClosed" type="checkbox" style="width:auto" ${ev.regClosed ? 'checked' : ''}>Приём заявок завершён</label></div>
           <div class="field full"><label>Изображение обложки (URL)</label><input name="image" type="url" value="${esc(ev.image || '')}" placeholder="Необязательно: иначе цветная обложка направления"></div>
+          <div class="field full"><label>Фотографии для архива<textarea name="photos" placeholder="По одной ссылке HTTPS на строку">${esc((ev.photos || []).join('\n'))}</textarea></label></div>
+          <div class="field full"><label>Организатор<select name="organizerEmail">
+            <option value="">Не назначен</option>${Store.users().filter(u => u.role === 'organizer').map(u =>
+              `<option value="${esc(u.email)}" ${eventOrganizer(ev) === u.email ? 'selected' : ''}>${esc(u.name)} (${esc(u.email)})</option>`).join('')}
+            </select></label></div>
           <div class="field full"><label>Краткое описание (для карточки) *</label><input name="short" value="${esc(ev.short)}" maxlength="160" required></div>
           <div class="field full"><label>Полное описание</label><textarea name="description">${esc(ev.description)}</textarea><small>Каждый абзац — с новой строки</small></div>
           <div class="field full"><label>Программа</label><div id="prog">${(ev.program || []).map(progRow).join('')}</div>
@@ -156,6 +161,10 @@
         e.preventDefault();
         const d = Object.fromEntries(new FormData(form));
         if (d.endDate && d.endDate < d.date) return toast('Дата завершения раньше даты начала');
+        const photos = [...new Set(d.photos.split(/\s+/).filter(Boolean))];
+        if (photos.some(url => !URL.canParse(url) || new URL(url).protocol !== 'https:')) {
+          return toast('Укажите ссылки HTTPS для фотографий');
+        }
         const rows = $$('.prog-row').map(r => Object.fromEntries($$('[data-p]', r).map(i => [i.dataset.p, i.type === 'checkbox' ? i.checked : i.value.trim()])))
           .filter(p => p.title).sort((a, b) => a.from.localeCompare(b.from));
         rows.forEach((p, i) => { p.to = rows[i + 1] ? rows[i + 1].from : d.end; if (!p.isBreak) delete p.isBreak; });
@@ -165,7 +174,9 @@
           endDate: d.endDate || d.date, end: d.end, place: d.place.trim(), short: d.short.trim(),
           description: d.description.trim(), program: rows, formUrl: d.formUrl.trim(), image: d.image.trim(), status: d.status,
           dateText: d.dateText.trim(), regNote: d.regNote.trim(), source: d.source.trim(), regClosed: !!d.regClosed,
+          photos, organizerEmail: d.organizerEmail,
         };
+        if (existing && eventOrganizer(existing) !== ev.organizerEmail) delete ev.bannerStatus;
         Store.upsertEvent(ev);
         toast(existing ? 'Изменения сохранены' : 'Мероприятие создано');
         location.hash = 'events';
@@ -181,6 +192,7 @@
           <td>${Object.keys(Store.regs(u.email)).length}</td>
           <td><select data-role="${esc(u.email)}" ${u.email === user.email ? 'disabled title="Нельзя изменить собственную роль"' : ''}>
             <option value="user" ${u.role === 'user' ? 'selected' : ''}>Участник</option>
+            <option value="organizer" ${u.role === 'organizer' ? 'selected' : ''}>Организатор</option>
             <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Администратор</option></select></td></tr>`).join('')}</tbody></table></div></div>`;
     }
 
@@ -203,7 +215,18 @@
       a.download = name; a.click();
     }
 
-    const SECTIONS = [['overview', 'Обзор'], ['events', 'Мероприятия'], ['new', '+ Создать мероприятие'], ['users', 'Пользователи'], ['data', 'Данные']];
+    const SECTIONS = [['overview', 'Обзор'], ['events', 'Мероприятия'], ['new', '+ Создать мероприятие'], ['users', 'Пользователи'], ['banner', 'Заявки на баннер'], ['data', 'Данные']];
+
+    function bannerHtml() {
+      const events = Store.events().filter(event => event.bannerStatus);
+      return `<div class="panel"><div class="panel__head"><h3>Заявки на баннер</h3></div>
+        ${events.map(event => `<div class="banner-request">
+          <a class="link" href="event.html?id=${encodeURIComponent(event.id)}">${esc(event.title)}</a>
+          <p>${esc(eventOrganizer(event))} · ${{ pending: 'На рассмотрении', approved: 'Одобрено', rejected: 'Отклонено' }[event.bannerStatus]}</p>
+          ${event.bannerStatus === 'pending' ? `<button class="btn btn--primary" data-review="approved" data-id="${esc(event.id)}">Одобрить</button>` : ''}
+          ${event.bannerStatus !== 'rejected' ? `<button class="btn btn--ghost" data-review="rejected" data-id="${esc(event.id)}">${event.bannerStatus === 'approved' ? 'Снять с баннера' : 'Отклонить'}</button>` : ''}
+        </div>`).join('') || '<p>Заявок пока нет.</p>'}</div>`;
+    }
 
     function render() {
       if (!user || user.role !== 'admin') {
@@ -221,6 +244,7 @@
       else if (r.sec === 'new') content = formHtml(null);
       else if (r.sec === 'edit') content = existing ? formHtml(existing) : '<div class="empty"><b>Мероприятие не найдено</b></div>';
       else if (r.sec === 'users') content = usersHtml();
+      else if (r.sec === 'banner') content = bannerHtml();
       else content = dataHtml();
 
       $('#root').innerHTML = `<div class="layout">
@@ -230,6 +254,10 @@
         </nav>
         <section>${content}</section></div>`;
       $$('[data-sec]').forEach(b => b.onclick = () => { location.hash = b.dataset.sec; });
+      $$('[data-review]').forEach(button => button.onclick = () => {
+        Store.reviewBanner(button.dataset.id, button.dataset.review);
+        render();
+      });
 
       if (r.sec === 'events') {
         eventRows();
