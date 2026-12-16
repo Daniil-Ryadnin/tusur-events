@@ -132,7 +132,7 @@
           <div class="field full"><label>Как записаться (если не через форму)</label><input name="regNote" value="${esc(ev.regNote || '')}" placeholder="Например: запись через ответственных по дисциплинам"></div>
           <div class="field full"><label>Страница мероприятия у организатора (URL)</label><input name="source" type="url" value="${esc(ev.source || '')}"></div>
           <div class="field full"><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input name="regClosed" type="checkbox" style="width:auto" ${ev.regClosed ? 'checked' : ''}>Приём заявок завершён</label></div>
-          <div class="field full"><label>Изображение обложки (URL)</label><input name="image" type="url" value="${esc(ev.image || '')}" placeholder="Необязательно: иначе цветная обложка направления"></div>
+          <div class="field full"><label>Изображение обложки</label><input name="image" value="${esc(ev.image || '')}" placeholder="Ссылка или путь к изображению в папке images"></div>
           <div class="field full"><label>Фотографии для архива<textarea name="photos" placeholder="По одной ссылке HTTPS на строку">${esc((ev.photos || []).join('\n'))}</textarea></label></div>
           <div class="field full"><label>Организатор<select name="organizerEmail">
             <option value="">Не назначен</option>${Store.users().filter(u => u.role === 'organizer').map(u =>
@@ -160,6 +160,8 @@
       form.onsubmit = e => {
         e.preventDefault();
         const d = Object.fromEntries(new FormData(form));
+        const image = d.image.trim();
+        if (image && !image.startsWith('images/') && !URL.canParse(image)) return toast('Укажите ссылку или путь к обложке');
         if (!d.date && !d.dateText.trim()) return toast('Укажите дату начала или подпись с расписанием');
         if (!d.date && d.endDate) return toast('Укажите дату начала, если задана дата завершения');
         if (d.endDate && d.endDate < d.date) return toast('Дата завершения раньше даты начала');
@@ -174,7 +176,7 @@
           ...(existing || { id: uid(), clicks: 0 }),
           title: d.title.trim(), cover: d.cover.trim(), category: d.category, date: d.date, start: d.start,
           endDate: d.endDate || d.date, end: d.end, place: d.place.trim(), short: d.short.trim(),
-          description: d.description.trim(), program: rows, formUrl: d.formUrl.trim(), image: d.image.trim(), status: d.status,
+          description: d.description.trim(), program: rows, formUrl: d.formUrl.trim(), image, status: d.status,
           dateText: d.dateText.trim(), regNote: d.regNote.trim(), source: d.source.trim(), regClosed: !!d.regClosed,
           photos, organizerEmail: d.organizerEmail,
         };

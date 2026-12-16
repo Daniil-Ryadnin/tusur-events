@@ -89,9 +89,43 @@ function ensureData() {
     Store.saveEvents([...events, ...additions.filter(event => !existing.has(event.id))]);
     write(catalogKey, true);
   }
+  repairCatalog();
   if (!Store.user('organizer@tusur.ru')) {
     Store.saveUsers([...Store.users(), { email: 'organizer@tusur.ru', password: 'organizer', name: 'Организатор ТУСУРа', role: 'organizer' }]);
   }
+}
+function repairCatalog() {
+  const events = read(KEYS.events, []);
+  const duplicateId = 'nmk-tusur-2027';
+  const conferenceId = 'nmk-2027';
+  const duplicate = events.find(event => event.id === duplicateId);
+  const conference = events.find(event => event.id === conferenceId);
+  const tennis = events.find(event => event.id === 'table-tennis-section');
+  const oldTennisImage = 'https://sport.tusur.ru/assets/sections/nastolnyy-tennis-89144bd045fa475e59855fa715b3525f.png';
+  const replaceTennisImage = tennis?.image === oldTennisImage;
+
+  if (replaceTennisImage) delete tennis.image;
+  if (duplicate) {
+    if (conference) conference.clicks = (conference.clicks || 0) + (duplicate.clicks || 0);
+    else duplicate.id = conferenceId;
+
+    const registrations = read(KEYS.regs, {});
+    for (const entries of Object.values(registrations)) {
+      if (!Object.hasOwn(entries, duplicateId)) continue;
+      entries[conferenceId] ??= entries[duplicateId];
+      delete entries[duplicateId];
+    }
+    write(KEYS.regs, registrations);
+
+    const favorites = read(KEYS.favs, {});
+    for (const [email, ids] of Object.entries(favorites)) {
+      if (ids.includes(duplicateId)) {
+        favorites[email] = [...new Set(ids.map(id => id === duplicateId ? conferenceId : id))];
+      }
+    }
+    write(KEYS.favs, favorites);
+  }
+  if (duplicate || replaceTennisImage) Store.saveEvents(events.filter(event => event.id !== duplicateId));
 }
 function resetData() { try { localStorage.removeItem('tep_version'); } catch { /* ignore */ } ensureData(); }
 
